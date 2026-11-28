@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover: 아이폰 화면 끝까지 그리고, 노치·홈 바 영역은 CSS의 safe-area 여백으로 피함 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>우리 달력</title>
+<meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
+<!-- 홈 화면에 추가했을 때 주소창 없이 앱처럼 열리게 하는 설정임 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우리 달력">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap">
+<style>
+/* =========================================================================
+ * 우리 달력 스타일
+ * -------------------------------------------------------------------------
+ * - 색은 전통 오방색에서 가져옴: 청(남자친구) · 황(여자친구) · 적(둘이 데이트).
+ * - 모든 색은 :root 변수로만 쓰고, 어두운 모드에서는 변수 값만 바꿔 끼움.
+ * - 아이폰 노치·홈 바 영역(safe area)을 피해서 내용이 가려지지 않게 함.
+ * ========================================================================= */
+
+/* ---------- 1. 색·글꼴·크기 토큰 (밝은 모드 기본값) ---------- */
+:root {
+  --paper: #F4F5F8;      /* 화면 바탕색. 차가운 종이 느낌의 아주 옅은 회색임 */
+  --surface: #FFFFFF;    /* 시트·탭바처럼 한 단계 떠 있는 면의 색임 */
+  --ink: #1F2533;        /* 본문 글자색. 순검정 대신 먹색에 가까운 남색을 씀 */
+  --muted: #687082;      /* 보조 글자색. 바탕 대비 4.5:1 이상이 되게 맞춤 */
+  --line: #E0E3EA;       /* 구분선 색임 */
+  --empty: #E3E6EC;      /* 달력 칸의 '비어 있는 시간' 막대 색임 */
+
+  --a: #3F5FA8;          /* 청: 남자친구 색임 */
+  --b: #DFA22C;          /* 황: 여자친구 색임 (채움용) */
+  --b-ink: #8F6206;      /* 황색을 글자로 쓸 때의 진한 버전임. 흰 바탕에서도 잘 읽힘 */
+  --us: #C8455F;         /* 적: 둘이 함께하는 데이트 색임 */
+  --on-a: #FFFFFF;       /* 청 위에 올리는 글자색임 */
+  --on-b: #1F2533;       /* 황 위에 올리는 글자색임 (노랑 위 흰 글자는 안 읽혀서 먹색을 씀) */
+  --on-us: #FFFFFF;      /* 적 위에 올리는 글자색임 */
+
+  --sun: #C8455F;        /* 한국 달력 관례대로 일요일 숫자는 붉게 함 */
+  --sat: #3F5FA8;        /* 토요일 숫자는 푸르게 함 */
+  --scrim: rgba(17, 20, 28, 0.46); /* 시트 뒤를 어둡게 덮는 막 색임 */
+
+  --font-ui: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;
+  --font-head: "Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", serif;
+
+  --nav-h: 62px;         /* 아래 탭바 높이임. 본문이 탭바에 가려지지 않게 여백 계산에 씀 */
+
+  color-scheme: light;
+  box-sizing: border-box;
+  /* 아이폰 상단(노치)·하단(홈 바) 영역만큼 안쪽 여백을 줘서 내용이 가려지지 않게 함 */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- 2. 어두운 모드 토큰 ----------
+ * 기기 설정이 어두운 모드이고, 보는 화면이 '밝게'를 강제하지 않을 때 적용함.
+ * 아래 [data-theme="dark"] 규칙은 보는 화면이 '어둡게'를 강제할 때를 위한 것임. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121419; --surface: #1A1D25; --ink: #E7E9EF; --muted: #9AA1B1;
+    --line: #2A2F3B; --empty: #2A2E39;
+    --a: #86A1EE; --b: #EDBE4E; --b-ink: #F1CB6E; --us: #EE6F8D;
+    --on-a: #121419; --on-b: #121419; --on-us: #121419;
+    --sun: #EE6F8D; --sat: #86A1EE; --scrim: rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121419; --surface: #1A1D25; --ink: #E7E9EF; --muted: #9AA1B1;
+  --line: #2A2F3B; --empty: #2A2E39;
+  --a: #86A1EE; --b: #EDBE4E; --b-ink: #F1CB6E; --us: #EE6F8D;
+  --on-a: #121419; --on-b: #121419; --on-us: #121419;
+  --sun: #EE6F8D; --sat: #86A1EE; --scrim: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+/* ---------- 3. 기본 바탕 ---------- */
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.55;
+  font-synthesis: none; /* 굵은체가 없는 글꼴을 억지로 두껍게 만들지 않게 함 */
+  -webkit-tap-highlight-color: transparent;
+}
+/* 상단 고정 머리글 뒤로 내용이 비쳐 보이지 않게, 노치 영역을 바탕색으로 덮음 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--paper);
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; border-radius: 8px; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- 4. 위쪽 머리글 (달 이름과 이동 버튼) ---------- */
+.topbar {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  background: var(--paper);
+}
+.topbar-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 14px 16px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar h1 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  flex: 1;
+}
+.icon-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--ink);
+}
+.icon-btn:hover { background: var(--line); }
+.text-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* ---------- 5. 본문 공통 ---------- */
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 16px calc(var(--nav-h) + 96px);
+}
+.view-title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 22px;
+  margin: 8px 0 6px;
+}
+.section-title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 19px;
+  margin: 28px 0 8px;
+}
+.hint { color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
+
+/* ---------- 6. 새 소식 띠 (상대가 새로 적은 일정 알림) ---------- */
+.news {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  padding: 10px 12px 10px 14px;
+  border-left: 4px solid var(--us);
+  background: var(--surface);
+  border-radius: 4px 12px 12px 4px;
+}
+.news p { margin: 0; flex: 1; font-size: 15px; }
+
+/* ---------- 7. 범례 (누가 무슨 색인지) ---------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 2px 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.legend .sw { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sw::before {
+  content: "";
+  width: 14px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.toggle-chip {
+  appearance: none;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.toggle-chip[aria-pressed="true"] { border-color: var(--us); color: var(--us); }
+
+/* ---------- 8. 달력 ----------
+ * 각 날짜 칸 안의 작은 막대 묶음(이하 '엮음')이 이 앱의 핵심임.
+ * 위 줄은 남자친구, 아래 줄은 여자친구이고, 세 칸은 오전·오후·저녁임.
+ * 두 줄 다 비어 있는 칸이 곧 '같이 비는 시간'이라, 한눈에 데이트 날을 찾을 수 있음. */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dow {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 0 8px;
+}
+.dow.sun { color: var(--sun); }
+.dow.sat { color: var(--sat); }
+.day, .day-blank {
+  border-top: 1px solid var(--line);
+  min-height: 66px;
+}
+.day {
+  appearance: none;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  background: transparent;
+  padding: 6px 2px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  position: relative;
+  cursor: pointer;
+  border-radius: 0;
+}
+.day:hover { background: var(--surface); }
+.day .num {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+}
+.day.sun .num { color: var(--sun); }
+.day.sat .num { color: var(--sat); }
+.day.past { opacity: 0.45; }
+/* 앞뒤 달의 날짜는 숫자만 흐리게 해서 이번 달과 구분함 (요일 색도 끔) */
+.day.out .num { color: var(--muted); }
+.day.today .num { background: var(--ink); color: var(--paper); }
+.weave {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 7px 7px;
+  gap: 2px;
+  width: 40px;
+}
+.weave i { display: block; border-radius: 2px; background: var(--empty); }
+.weave i.on-a { background: var(--a); }
+.weave i.on-b { background: var(--b); }
+.weave i.on-us { background: var(--us); }
+/* 데이트가 잡힌 날(♥)과, 켜 두었을 때의 '같이 비는 저녁'(♡) 표시임 */
+.day .mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--us);
+}
+
+/* ---------- 9. 일정 목록 (다가오는 일정, 하루 보기 공통) ---------- */
+.list { list-style: none; margin: 0; padding: 0; }
+.list .date-head {
+  font-size: 14px;
+  color: var(--muted);
+  padding: 14px 0 4px;
+}
+.item {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 4px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 2px;
+  cursor: pointer;
+}
+.item .bar { align-self: stretch; border-radius: 2px; background: var(--c); min-height: 34px; }
+.item .t { display: block; font-size: 16px; }
+.item .t.busy { color: var(--muted); }
+.item .s { display: block; font-size: 13px; color: var(--muted); }
+.item .badge {
+  font-size: 12px;
+  color: var(--us);
+  border: 1px solid var(--us);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.empty {
+  padding: 18px 0 6px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* ---------- 10. 같이 비는 날 ---------- */
+.seg-filter { display: flex; gap: 6px; margin: 6px 0 4px; }
+.seg-filter button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.seg-filter button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.free-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.free-row .d { font-size: 16px; }
+.free-row .d.sun { color: var(--sun); }
+.free-row .d.sat { color: var(--sat); }
+.free-row .slots { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.slot-tag {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 1px 8px;
+  background: var(--empty);
+  color: var(--ink);
+}
+.plan-btn {
+  appearance: none;
+  border: 1px solid var(--us);
+  color: var(--us);
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* ---------- 11. 설정 화면 ---------- */
+.set-block { padding: 6px 0 18px; border-bottom: 1px solid var(--line); }
+.set-block:last-child { border-bottom: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row > input { flex: 1; min-width: 140px; }
+.status { font-size: 15px; margin: 6px 0; }
+.status.ok::before { content: "● "; color: #3D9A6A; }
+.status.err::before { content: "● "; color: var(--us); }
+.status.wait::before { content: "● "; color: var(--muted); }
+.version { color: var(--muted); font-size: 13px; padding-top: 18px; }
+
+/* ---------- 12. 입력 요소 ---------- */
+.field { margin: 14px 0 0; }
+.field > label, .field > .label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+input[type="text"], input[type="date"], input[type="time"], textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px; /* 16px보다 작으면 아이폰이 입력 때 화면을 확대해 버려서 16px로 고정함 */
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 13px;
+  min-height: 46px;
+}
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; }
+textarea { resize: vertical; min-height: 64px; }
+input:focus, textarea:focus { outline: 2px solid var(--a); outline-offset: 0; border-color: transparent; }
+.parse-note { font-size: 13px; color: var(--muted); margin: 6px 2px 0; min-height: 1.2em; }
+
+/* 알약 모양 선택지: 실제 라디오 버튼은 숨기고 라벨을 버튼처럼 보이게 함 */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills input { position: absolute; opacity: 0; pointer-events: none; }
+.pills label {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 15px;
+  cursor: pointer;
+  user-select: none;
+}
+.pills input:checked + label { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pills input:focus-visible + label { outline: 2px solid var(--a); outline-offset: 2px; }
+/* '누구 일정' 선택지는 사람 색으로 칠함 */
+.pills.who input[value="a"]:checked + label { background: var(--a); color: var(--on-a); border-color: var(--a); }
+.pills.who input[value="b"]:checked + label { background: var(--b); color: var(--on-b); border-color: var(--b); }
+.pills.who input[value="both"]:checked + label { background: var(--us); color: var(--on-us); border-color: var(--us); }
+
+/* 하루 보기의 '내 시간 빠르게 표시' 토글 버튼임 */
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.quick button {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 12px;
+  padding: 10px 0;
+  font-size: 15px;
+  cursor: pointer;
+}
+.quick button[aria-pressed="true"] { background: var(--me); color: var(--on-me); border-color: var(--me); }
+
+/* ---------- 13. 버튼 ---------- */
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 11px 18px;
+  font-size: 16px;
+  cursor: pointer;
+  min-height: 46px;
+}
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn.date { border-color: var(--us); color: var(--us); }
+.btn.danger { color: var(--us); border-color: transparent; }
+.btn.danger.armed { background: var(--us); color: var(--on-us); }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.btn-row .grow { flex: 1; }
+
+/* ---------- 14. 아래 탭바와 '일정 추가' 버튼 ---------- */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tabbar-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: var(--nav-h);
+}
+.tabbar button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tabbar button[aria-current="page"] { color: var(--ink); }
+.tabbar svg { width: 22px; height: 22px; }
+.fab {
+  position: fixed;
+  z-index: 6;
+  right: max(16px, calc((100vw - 560px) / 2 + 16px));
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
+  appearance: none;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 999px;
+  padding: 13px 20px;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(17, 20, 28, 0.22);
+}
+
+/* ---------- 15. 아래에서 올라오는 시트 (dialog 요소 사용) ---------- */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  border: 0;
+  padding: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog.sheet::backdrop { background: var(--scrim); }
+dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
+@keyframes sheet-up {
+  from { transform: translateY(28px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.sheet-inner { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.sheet-head { display: flex; align-items: flex-start; gap: 10px; }
+.sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.3;
+}
+.sheet-sub { color: var(--muted); margin: 4px 0 0; font-size: 15px; }
+.sheet .label { font-size: 14px; color: var(--muted); margin: 18px 0 8px; }
+
+/* 넓은 화면(태블릿·PC)에서는 시트를 가운데 떠 있는 창으로 보여 줌 */
+@media (min-width: 640px) {
+  dialog.sheet { margin: auto; border-radius: 22px; }
+}
+
+/* ---------- 16. 잠깐 떴다 사라지는 안내 문구 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 84px);
+  transform: translateX(-50%);
+  z-index: 20;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  max-width: calc(100vw - 40px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.toast.show { opacity: 1; }
+
+/* 움직임을 줄이도록 설정한 사람에게는 애니메이션을 끔 */
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open] { animation: none; }
+  .toast { transition: none; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- ===== 위쪽 머리글: 달력 탭에서는 '몇 월'과 이동 버튼, 다른 탭에서는 화면 이름을 보여 줌 ===== -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1 id="headTitle">우리 달력</h1>
+    <button class="icon-btn" id="prevMonth" type="button" aria-label="이전 달">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button class="icon-btn" id="nextMonth" type="button" aria-label="다음 달">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <button class="text-btn" id="goToday" type="button">오늘</button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 탭 1: 달력 ===== -->
+  <section id="view-cal" class="view" aria-label="달력">
+    <div class="news" id="news" hidden>
+      <p id="newsText"></p>
+      <button class="text-btn" id="newsOk" type="button">확인했어요</button>
+    </div>
+    <div class="legend">
+      <span class="sw" style="--c: var(--a)" id="lgA">남자친구</span>
+      <span class="sw" style="--c: var(--b)" id="lgB">여자친구</span>
+      <span class="sw" style="--c: var(--us)">데이트</span>
+      <button class="toggle-chip" id="freeToggle" type="button" aria-pressed="false">♡ 같이 비는 저녁</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <h2 class="section-title">다가오는 2주</h2>
+    <ul class="list" id="upcoming"></ul>
+  </section>
+
+  <!-- ===== 탭 2: 같이 비는 날 ===== -->
+  <section id="view-free" class="view" aria-label="같이 비는 날" hidden>
+    <div class="seg-filter" role="group" aria-label="보기 범위">
+      <button type="button" data-filter="evening" aria-pressed="true">저녁</button>
+      <button type="button" data-filter="weekend" aria-pressed="false">주말</button>
+      <button type="button" data-filter="all" aria-pressed="false">전부</button>
+    </div>
+    <p class="hint" id="freeSummary"></p>
+    <div id="freeList"></div>
+  </section>
+
+  <!-- ===== 탭 3: 설정 ===== -->
+  <section id="view-set" class="view" aria-label="설정" hidden>
+    <div class="set-block">
+      <h2 class="section-title">이 폰은 누구 거예요?</h2>
+      <div class="pills who" role="radiogroup" aria-label="이 폰의 주인">
+        <input type="radio" name="me" id="me-a" value="a"><label for="me-a" id="meLabelA">남자친구</label>
+        <input type="radio" name="me" id="me-b" value="b"><label for="me-b" id="meLabelB">여자친구</label>
+      </div>
+      <p class="hint">고른 사람 이름으로 일정이 적히고, 상대가 새로 적은 일정을 알려 줘요.</p>
+    </div>
+
+    <div class="set-block">
+      <h2 class="section-title">이름</h2>
+      <div class="field"><label for="nameA">파란 줄(위)</label><input type="text" id="nameA" maxlength="12" autocomplete="off"></div>
+      <div class="field"><label for="nameB">노란 줄(아래)</label><input type="text" id="nameB" maxlength="12" autocomplete="off"></div>
+      <p class="hint">이름은 둘이 같이 쓰는 값이라, 한쪽에서 바꾸면 양쪽 다 바뀌어요.</p>
+    </div>
+
+    <div class="set-block">
+      <h2 class="section-title">같이 쓰기</h2>
+      <div id="syncBody"></div>
+    </div>
+
+    <div class="set-block">
+      <h2 class="section-title">백업</h2>
+      <p class="hint">일정을 글자로 바꿔 복사해 두거나, 복사해 둔 글자를 다시 불러올 수 있어요.</p>
+      <div class="btn-row">
+        <button class="btn" id="exportBtn" type="button">백업 글자 만들기</button>
+        <button class="btn" id="importOpen" type="button">백업 불러오기</button>
+      </div>
+      <div id="backupArea" hidden>
+        <div class="field"><label for="backupText" id="backupLabel">백업 글자</label><textarea id="backupText" rows="5" spellcheck="false"></textarea></div>
+        <div class="btn-row"><button class="btn primary" id="backupAction" type="button">복사하기</button></div>
+      </div>
+    </div>
+
+    <div class="set-block" id="demoBlock">
+      <h2 class="section-title">미리보기 도구</h2>
+      <div class="btn-row">
+        <button class="btn" id="sampleBtn" type="button">예시 일정 넣어 보기</button>
+        <button class="btn danger" id="wipeBtn" type="button">이 기기 일정 모두 지우기</button>
+      </div>
+    </div>
+    <p class="version">우리 달력 초안 0.1</p>
+  </section>
+</main>
+
+<!-- ===== 아래 탭바 ===== -->
+<nav class="tabbar" aria-label="화면 이동">
+  <div class="tabbar-inner">
+    <button type="button" data-tab="cal" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      달력
+    </button>
+    <button type="button" data-tab="free">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+      같이 비는 날
+    </button>
+    <button type="button" data-tab="set">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      설정
+    </button>
+  </div>
+</nav>
+<button class="fab" id="fab" type="button">＋ 일정</button>
+
+<!-- ===== 시트 1: 하루 보기 (날짜를 누르면 열림) ===== -->
+<dialog class="sheet" id="daySheet" aria-labelledby="dayTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="dayTitle"></h2>
+      <button class="icon-btn" type="button" data-close aria-label="닫기">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="sheet-sub" id="daySub"></p>
+    <p class="label" id="quickLabel">내 시간 빠르게 표시</p>
+    <div class="quick" id="quick" role="group" aria-labelledby="quickLabel">
+      <button type="button" data-slot="morning" aria-pressed="false">오전</button>
+      <button type="button" data-slot="afternoon" aria-pressed="false">오후</button>
+      <button type="button" data-slot="evening" aria-pressed="false">저녁</button>
+      <button type="button" data-slot="allday" aria-pressed="false">종일</button>
+    </div>
+    <p class="label">이 날 일정</p>
+    <ul class="list" id="dayList"></ul>
+    <div class="btn-row">
+      <button class="btn grow" id="dayAdd" type="button">자세히 적기</button>
+      <button class="btn date grow" id="dayDate" type="button">이 날 데이트 잡기</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== 시트 2: 일정 적기·고치기 ===== -->
+<dialog class="sheet" id="editSheet" aria-labelledby="editTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2 id="editTitle">일정 적기</h2>
+      <button class="icon-btn" type="button" data-close aria-label="닫기">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="field" id="fTextField">
+      <label for="fText">문장으로 적기</label>
+      <textarea id="fText" rows="2" placeholder="예: 토요일 저녁 7시 강남 지은이랑"></textarea>
+      <p class="parse-note" id="parseNote" aria-live="polite"></p>
+    </div>
+
+    <div class="field">
+      <span class="label" id="whoLabel">누구 일정</span>
+      <div class="pills who" role="radiogroup" aria-labelledby="whoLabel">
+        <input type="radio" name="who" id="w-a" value="a"><label for="w-a" id="wLabelA">남자친구</label>
+        <input type="radio" name="who" id="w-b" value="b"><label for="w-b" id="wLabelB">여자친구</label>
+        <input type="radio" name="who" id="w-both" value="both"><label for="w-both">둘이 데이트</label>
+      </div>
+    </div>
+
+    <div class="field"><label for="fDate">날짜</label><input type="date" id="fDate"></div>
+
+    <div class="field">
+      <span class="label" id="slotLabel">시간대</span>
+      <div class="pills" role="radiogroup" aria-labelledby="slotLabel">
+        <input type="radio" name="slot" id="s-allday" value="allday"><label for="s-allday">종일</label>
+        <input type="radio" name="slot" id="s-morning" value="morning"><label for="s-morning">오전</label>
+        <input type="radio" name="slot" id="s-afternoon" value="afternoon"><label for="s-afternoon">오후</label>
+        <input type="radio" name="slot" id="s-evening" value="evening"><label for="s-evening">저녁</label>
+      </div>
+    </div>
+
+    <div class="field"><label for="fTime">시각 (몰라도 돼요)</label><input type="time" id="fTime"></div>
+    <div class="field"><label for="fTitle">제목</label><input type="text" id="fTitle" maxlength="60" placeholder="비워 두면 ‘바쁨’으로 보여요" autocomplete="off"></div>
+    <div class="field"><label for="fMemo">메모</label><textarea id="fMemo" rows="2" maxlength="400" placeholder="장소나 예약 정보 같은 것"></textarea></div>
+
+    <div class="btn-row">
+      <button class="btn danger" id="fDelete" type="button" hidden>삭제</button>
+      <button class="btn grow" type="button" data-close>닫기</button>
+      <button class="btn primary grow" id="fSave" type="button">저장</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== 시트 3: 처음 열었을 때 '이 폰은 누구 거예요?' ===== -->
+<dialog class="sheet" id="whoSheet" aria-labelledby="whoTitle">
+  <div class="sheet-inner">
+    <div class="sheet-head"><h2 id="whoTitle">이 폰은 누구 거예요?</h2></div>
+    <p class="sheet-sub">고른 사람 이름으로 일정이 적혀요. 설정에서 언제든 바꿀 수 있어요.</p>
+    <div class="btn-row">
+      <button class="btn grow" id="whoA" type="button" data-me="a">남자친구</button>
+      <button class="btn grow" id="whoB" type="button" data-me="b">여자친구</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+ * 한국어 일정 문장 해석기 (빠른 입력용)
+ * -------------------------------------------------------------------------
+ * - "토요일 저녁 7시 강남 지은이랑" 같은 문장에서 날짜·시간대·시각·제목을 뽑아냄.
+ * - 서버나 AI를 전혀 쓰지 않고 정규식만으로 동작하므로 완전히 무료임.
+ * - 완벽한 해석기는 아님. 입력 칸을 '미리 채워 주는' 용도이고, 최종 확인은 사람이 함.
+ * - 브라우저에서는 window.OurcalParser 로, Node 테스트에서는 module.exports 로 쓸 수 있음.
+ * ========================================================================= */
+(function (root) {
+  'use strict';
+
+  // 요일 글자를 '월요일=0 … 일요일=6' 번호로 바꾸는 표임.
+  // "이번 주 토요일"처럼 주 단위로 계산할 때는 월요일 시작이 한국어 감각에 맞아서 이렇게 둠.
+  var WEEKDAY_MON0 = { '월': 0, '화': 1, '수': 2, '목': 3, '금': 4, '토': 5, '일': 6 };
+
+  // 시간대 이름만으로 이루어진 단어 목록임. 제목이 이것뿐이면 의미가 없어서 비우는 데 씀.
+  var SLOT_ONLY_WORDS = /^(오전|오후|아침|점심|낮|저녁|밤|새벽)$/;
+
+  // 제목에서 떼어 내도 되는 '홀로 남은 조사·기호' 목록임.
+  // 예: "토요일에 강남" 에서 "토요일"을 빼면 "에 강남"이 남는데, 이때 "에"를 지우려는 용도임.
+  var ORPHAN_TOKENS = {
+    '에': 1, '에는': 1, '쯤': 1, '경': 1, '까지': 1, '부터': 1, '은': 1, '는': 1, '의': 1,
+    ',': 1, '.': 1, '-': 1, '~': 1, '·': 1, '/': 1
+  };
+
+  // Date 객체를 'YYYY-MM-DD' 문자열로 바꿔 줌.
+  // toISOString()은 UTC 기준이라 한국 시간과 하루가 어긋날 수 있어서, 로컬 날짜 값으로 직접 만듦.
+  function ymd(d) {
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  // 기준 날짜에서 n일 뒤(음수면 앞)의 날짜를 새로 만들어 돌려줌.
+  // 월말·연말을 넘어가는 계산은 Date가 알아서 처리해 줌.
+  function addDays(d, n) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  }
+
+  // 실제로 존재하는 날짜인지 확인함. 2월 30일, 13월 같은 값을 걸러 내는 용도임.
+  function isValidDate(y, m, d) {
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    var t = new Date(y, m - 1, d);
+    return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+  }
+
+  // 0~23시 값을 시간대 이름으로 바꿈. 12시 전은 오전, 18시 전은 오후, 그 뒤는 저녁으로 봄.
+  function slotFromHour(h) {
+    if (h < 12) return 'morning';
+    if (h < 18) return 'afternoon';
+    return 'evening';
+  }
+
+  // 두 자리 숫자 문자열을 만들어 줌. 예: 7 → "07"
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  /**
+   * 문장 하나를 해석해서 일정 정보로 돌려주는 핵심 함수임.
+   * @param {string} text  사용자가 적거나 카톡에서 붙여 넣은 문장
+   * @param {Date}   [now] 기준 시각 (테스트할 때 고정값을 넣으려고 받음. 없으면 지금 시각을 씀)
+   * @returns {{date:(string|null), slot:(string|null), time:(string|null), who:(string|null), title:string, found:boolean}}
+   */
+  function parseSchedule(text, now) {
+    now = now || new Date();
+    // 시·분을 떼어 낸 '오늘 0시'를 기준으로 삼아야 날짜 비교가 깔끔해짐.
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var s = String(text || '');
+
+    // ---------------------------------------------------------------
+    // 1) 카톡 대화를 통째로 붙여 넣으면 "[지은] [오후 3:12]" 같은 머리말이 따라옴.
+    //    이걸 약속 시간으로 잘못 읽지 않도록 가장 먼저 지움.
+    // ---------------------------------------------------------------
+    s = s.replace(/\[[^\]\n]{1,20}\]\s*\[(?:오전|오후)\s*\d{1,2}:\d{2}\]/g, ' ');
+    s = s.replace(/\[(?:오전|오후)\s*\d{1,2}:\d{2}\]/g, ' ');
+    // 줄바꿈과 연속된 공백을 한 칸으로 정리함.
+    s = s.replace(/\s+/g, ' ').trim();
+
+    var result = { date: null, slot: null, time: null, who: null, title: '', found: false };
+
+    // 정규식에 맞은 부분을 문장에서 '빼내는' 도우미임.
+    // 뺀 자리는 공백 한 칸으로 바꿔서, 앞뒤 단어가 들러붙지 않게 함.
+    // prefixGroup 을 주면 그 그룹(경계 확인용 앞 글자)은 빼지 않고 남겨 둠.
+    function take(re, prefixGroup) {
+      var m = re.exec(s);
+      if (!m) return null;
+      var start = m.index;
+      if (prefixGroup) start += (m[prefixGroup] || '').length;
+      var end = m.index + m[0].length;
+      s = s.slice(0, start) + ' ' + s.slice(end);
+      return m;
+    }
+
+    // 연도 없이 월·일만 있을 때 연도를 정해 주는 도우미임.
+    // 60일보다 더 지난 날짜면 '내년 이야기'로 보고, 그 안쪽이면 올해 날짜로 둠.
+    // 예: 11월 27일에 "1/5"라고 쓰면 내년 1월 5일로, "11/20"이라고 쓰면 올해로 봄.
+    function withYear(month, day) {
+      var y = today.getFullYear();
+      if (!isValidDate(y, month, day)) {
+        // 2월 29일처럼 올해엔 없는 날짜일 수 있어서 내년도 확인해 봄.
+        return isValidDate(y + 1, month, day) ? new Date(y + 1, month - 1, day) : null;
+      }
+      var cand = new Date(y, month - 1, day);
+      if (cand < addDays(today, -60) && isValidDate(y + 1, month, day)) {
+        cand = new Date(y + 1, month - 1, day);
+      }
+      return cand;
+    }
+
+    var dateObj = null;
+    var m;
+
+    // ---------------------------------------------------------------
+    // 2) 날짜 찾기: 구체적인 표현부터 차례로 시도함.
+    // ---------------------------------------------------------------
+
+    // 2-1) "2026년 12월 31일"
+    m = take(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (m && isValidDate(+m[1], +m[2], +m[3])) dateObj = new Date(+m[1], +m[2] - 1, +m[3]);
+
+    // 2-2) "2026.12.31", "2026-12-31", "2026/12/31"
+    if (!dateObj) {
+      m = take(/(\d{4})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{1,2})\.?/);
+      if (m && isValidDate(+m[1], +m[2], +m[3])) dateObj = new Date(+m[1], +m[2] - 1, +m[3]);
+    }
+
+    // 2-3) "12월 5일"
+    if (!dateObj) {
+      m = take(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+      if (m) dateObj = withYear(+m[1], +m[2]);
+    }
+
+    // 2-4) "12/5", "12.5" (뒤에 ':'이나 숫자가 붙으면 시각이나 소수라서 건너뜀)
+    //      iOS 옛 버전 사파리는 '뒤돌아보기(lookbehind)' 정규식을 못 써서, 앞 글자를 그룹으로 확인함.
+    if (!dateObj) {
+      m = take(/(^|[^\d:.\/])(\d{1,2})\s*[\/.]\s*(\d{1,2})(?![\d:])/, 1);
+      if (m) dateObj = withYear(+m[2], +m[3]);
+    }
+
+    // 2-5) "5일" 처럼 일만 있으면 이번 달로 보고, 이미 지났으면 다음 달로 넘김.
+    if (!dateObj) {
+      m = take(/(^|[^\d가-힣])(\d{1,2})\s*일(?![가-힣\d])/, 1);
+      if (!m) m = take(/(^|[^\d가-힣])(\d{1,2})\s*일(?=에|에는|까지|부터|쯤|날)/, 1);
+      if (m) {
+        var dd = +m[2];
+        var y0 = today.getFullYear();
+        var mo0 = today.getMonth() + 1;
+        if (isValidDate(y0, mo0, dd) && new Date(y0, mo0 - 1, dd) >= today) {
+          dateObj = new Date(y0, mo0 - 1, dd);
+        } else {
+          // 다음 달로 넘김. 12월이면 다음 해 1월이 됨.
+          var nextMonth = new Date(y0, mo0, 1);
+          if (isValidDate(nextMonth.getFullYear(), nextMonth.getMonth() + 1, dd)) {
+            dateObj = new Date(nextMonth.getFullYear(), nextMonth.getMonth(), dd);
+          }
+        }
+      }
+    }
+
+    // 2-6) "오늘 / 내일 / 낼 / 모레 / 글피 / 이따"
+    //      앞 글자가 한글이면 다른 단어의 일부("보낼게"의 '낼')라서 건너뜀.
+    if (!dateObj) {
+      m = take(/(^|[^가-힣])(오늘|금일|내일|낼|모레|글피|이따가|이따)/, 1);
+      if (m) {
+        var rel = { '오늘': 0, '금일': 0, '이따': 0, '이따가': 0, '내일': 1, '낼': 1, '모레': 2, '글피': 3 }[m[2]];
+        dateObj = addDays(today, rel);
+      }
+    }
+
+    // 2-7) "이번 주 토요일", "다음주 수욜", "담주 금요일", "토요일"
+    //      날짜를 이미 찾았더라도 요일 표현은 제목에서 빼야 하므로 항상 한 번 찾아봄.
+    m = take(/(이번\s*주|이번주|다다음\s*주|다다음주|다음\s*주|다음주|담주|저번\s*주|저번주|지난\s*주|지난주)?\s*(?:의\s*)?([월화수목금토일])(?:요일|욜)/);
+    if (m && !dateObj) {
+      var idx = WEEKDAY_MON0[m[2]];
+      var todayMon0 = (today.getDay() + 6) % 7; // 오늘이 '월=0 기준'으로 몇 번째 요일인지 계산함
+      var prefix = (m[1] || '').replace(/\s+/g, '');
+      if (prefix) {
+        var weekStart = addDays(today, -todayMon0); // 이번 주 월요일
+        var shift = { '이번주': 0, '다음주': 7, '담주': 7, '다다음주': 14, '저번주': -7, '지난주': -7 }[prefix] || 0;
+        dateObj = addDays(weekStart, shift + idx);
+      } else {
+        // 앞말 없이 요일만 있으면 '다가오는 그 요일'로 봄.
+        // 오늘과 같은 요일이면 오늘이 아니라 다음 주로 봄 (오늘이면 보통 "오늘"이라고 말하므로).
+        var diff = (idx - todayMon0 + 7) % 7;
+        if (diff === 0) diff = 7;
+        dateObj = addDays(today, diff);
+      }
+    }
+
+    // 2-8) "이번 주말", "다음 주말", "주말" → 그 주 토요일로 봄.
+    m = take(/(이번\s*주말|이번주말|다음\s*주말|다음주말|담주\s*주말|주말)/);
+    if (m && !dateObj) {
+      var word = m[1].replace(/\s+/g, '');
+      var tm0 = (today.getDay() + 6) % 7;
+      var sat = addDays(today, 5 - tm0); // 이번 주 토요일
+      if (tm0 === 6) sat = today; // 오늘이 일요일이면 '주말'은 오늘로 봄
+      if (word.indexOf('다음') === 0 || word.indexOf('담주') === 0) sat = addDays(addDays(today, -tm0), 12);
+      dateObj = sat;
+    }
+
+    // 2-9) "12.5(토)" 처럼 날짜 뒤에 붙은 괄호 요일은 장식이라서 제목에서만 지움.
+    s = s.replace(/\(\s*[월화수목금토일]\s*\)/g, ' ');
+
+    if (dateObj) {
+      result.date = ymd(dateObj);
+      result.found = true;
+    }
+
+    // ---------------------------------------------------------------
+    // 3) 시각 찾기: "저녁 7시 반", "오후 3시 20분", "19:30", "7시"
+    // ---------------------------------------------------------------
+    var MER = '(오전|오후|아침|점심|낮|저녁|밤|새벽)?\\s*';
+    var hour = null;
+    var minute = 0;
+    var meridiem = '';
+    m = take(new RegExp(MER + '(\\d{1,2})\\s*시(?!간)\\s*(?:(\\d{1,2})\\s*분|(반))?'));
+    if (m) {
+      meridiem = m[1] || '';
+      hour = +m[2];
+      minute = m[4] ? 30 : (m[3] ? +m[3] : 0);
+    } else {
+      m = take(new RegExp(MER + '(\\d{1,2}):(\\d{2})'));
+      if (m) {
+        meridiem = m[1] || '';
+        hour = +m[2];
+        minute = +m[3];
+      }
+    }
+
+    var slotOverride = null;
+    if (hour !== null && minute >= 0 && minute < 60) {
+      if (/^(오전|아침|새벽)$/.test(meridiem)) {
+        if (hour === 12) hour = 0;
+      } else if (/^(오후|낮|점심)$/.test(meridiem)) {
+        if (hour < 12) hour += 12;
+      } else if (/^(저녁|밤)$/.test(meridiem)) {
+        if (hour === 12) { hour = 0; slotOverride = 'evening'; } // "밤 12시"는 자정이지만 저녁 약속으로 둠
+        else if (hour < 12) hour += 12;
+      } else {
+        // 오전/오후 표시가 없을 때의 어림짐작임.
+        // 약속 문장에서 "7시"는 대부분 저녁 7시라서, 1~8시는 오후로 봄. 9~12시는 그대로 둠.
+        if (hour >= 1 && hour <= 8) hour += 12;
+        if (hour === 24) hour = 0;
+      }
+      if (hour >= 0 && hour <= 23) {
+        result.time = pad2(hour) + ':' + pad2(minute);
+        result.slot = slotOverride || slotFromHour(hour);
+        result.found = true;
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 4) 시각이 없으면 시간대 단어로 짐작함.
+    //    "종일"은 빼내고, "저녁" 같은 단어는 제목에 남겨 둠 ("저녁 약속"이 자연스러워서).
+    // ---------------------------------------------------------------
+    if (take(/(하루\s*종일|온종일|종일|하루\s*내내)/)) {
+      result.slot = 'allday';
+      result.time = null;
+      result.found = true;
+    } else if (!result.slot) {
+      var sm = /(오전|아침|새벽)|(오후|점심|낮)|(저녁|밤|야간)/.exec(s);
+      if (sm) {
+        result.slot = sm[1] ? 'morning' : (sm[2] ? 'afternoon' : 'evening');
+        result.found = true;
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // 5) "데이트"라는 말이 있으면 둘이 함께하는 일정으로 봄.
+    // ---------------------------------------------------------------
+    if (/데이트/.test(s)) result.who = 'both';
+
+    // ---------------------------------------------------------------
+    // 6) 남은 글자로 제목을 만듦. 홀로 남은 조사·기호를 정리함.
+    // ---------------------------------------------------------------
+    var tokens = s.replace(/\s+/g, ' ').trim().split(' ');
+    tokens = tokens.filter(function (t) { return t && !ORPHAN_TOKENS[t]; });
+    var title = tokens.join(' ');
+    // 앞에 붙은 조사 찌꺼기를 지움. 예: "에 강남에서 친구" → "강남에서 친구"
+    var prev;
+    do {
+      prev = title;
+      title = title.replace(/^(?:에는|에서는|에|쯤|경|까지|부터|은|는)(?=\s|$)\s*/, '');
+      title = title.replace(/^[,.\-~·\/]+\s*/, '');
+      title = title.replace(/\s+(?:에|쯤|경)$/, ''); // 공백으로 떨어진 조사만 지움 ('안경' 같은 단어 보호)
+      title = title.trim();
+    } while (title !== prev);
+    if (SLOT_ONLY_WORDS.test(title)) title = '';
+    if (title.length > 50) title = title.slice(0, 50).trim() + '…';
+    result.title = title;
+
+    return result;
+  }
+
+  var api = { parseSchedule: parseSchedule, ymd: ymd, addDays: addDays, slotFromHour: slotFromHour };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.OurcalParser = api;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+/* =========================================================================
+ * 우리 달력 — 앱 본체
+ * -------------------------------------------------------------------------
+ * 구성
+ *   0. 설정값 (Firebase 연결은 여기만 고치면 됨)
+ *   1. 작은 도구 함수 (날짜, 글자, 화면 요소 만들기)
+ *   2. 이 기기 전용 저장 공간(localStorage) 다루기
+ *   3. 일정 데이터 저장소 2종 (이 기기 전용 / Firebase 공유) — 둘 다 같은 모양으로 동작함
+ *   4. 계산 (날짜별 일정, 누가 언제 바쁜지, 같이 비는 시간)
+ *   5. 화면 그리기 (달력, 다가오는 일정, 같이 비는 날, 설정)
+ *   6. 시트 (하루 보기, 일정 적기, 처음 사용자 고르기)
+ *   7. 버튼 연결과 시작
+ * ========================================================================= */
+(function () {
+  'use strict';
+
+  /* ======================================================================
+   * 0. 설정값
+   * ====================================================================== */
+
+  // ★★★ 둘이 같이 쓰려면 여기만 바꾸면 됨 ★★★
+  // Firebase 콘솔 > 프로젝트 설정 > 내 앱 에서 보이는 설정 객체를 null 자리에 그대로 붙여 넣으면 됨.
+  //   예) const FIREBASE_CONFIG = { apiKey: "AIza...", authDomain: "...", projectId: "...", appId: "..." };
+  // 이 값들은 비밀번호가 아니라 '어느 Firebase 프로젝트로 갈지' 알려 주는 주소 같은 것이라 공개돼도 괜찮음.
+  // 실제 잠금장치는 Firestore 규칙(firestore.rules)에 적는 '연결 코드'가 맡음.
+  // null 로 두면 미리보기 모드로 동작하고, 일정은 이 기기 브라우저에만 저장됨.
+  // sharecal-05210904 프로젝트의 웹 앱 설정을 넣어 둠.
+  // Firebase 콘솔 > ⚙ 프로젝트 설정 > 일반 > '내 앱'에서 언제든 같은 값을 다시 볼 수 있음.
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyB4HSSasiHrMVjFIDTqQa3u3igjpshEkn8",
+    authDomain: "sharecal-05210904.firebaseapp.com",
+    projectId: "sharecal-05210904",
+    storageBucket: "sharecal-05210904.firebasestorage.app",
+    messagingSenderId: "165271024275",
+    appId: "1:165271024275:web:3d9cb5b983be09a4511366",
+    measurementId: "G-D0FDXXBH3N"
+  };
+
+  // Firebase SDK 버전을 고정해 둠. 새 버전이 나와도 앱이 갑자기 깨지지 않게 하려는 것임.
+  const FIREBASE_VERSION = '12.19.0';
+
+  // 하루를 나누는 세 칸임. '종일(allday)'은 이 세 칸을 모두 차지하는 것으로 계산함.
+  const SLOTS = ['morning', 'afternoon', 'evening'];
+  const SLOT_ORDER = { allday: 0, morning: 1, afternoon: 2, evening: 3 };
+  const SLOT_LABEL = { allday: '종일', morning: '오전', afternoon: '오후', evening: '저녁' };
+  const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  // 처음 이름임. 설정에서 바꾸면 둘이 같이 쓰는 값으로 저장됨.
+  const DEFAULT_NAMES = { a: '남자친구', b: '여자친구' };
+  // 한국어 문장 해석기(parser.js)를 가져다 씀.
+  const P = window.OurcalParser;
+
+  /* ======================================================================
+   * 1. 작은 도구 함수
+   * ====================================================================== */
+
+  // 화면 요소를 찾는 짧은 이름의 도우미임.
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+  // 화면 요소를 만들어 주는 도우미임.
+  // 글자는 항상 textContent 로 넣기 때문에, 상대가 적은 일정 제목에 HTML이 섞여 있어도 실행되지 않음(안전함).
+  function h(tag, attrs, children) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      for (const k of Object.keys(attrs)) {
+        const v = attrs[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'text') el.textContent = String(v);
+        else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v === true ? '' : String(v));
+      }
+    }
+    for (const c of children || []) {
+      if (c == null || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+
+  const ymd = P.ymd;          // Date → 'YYYY-MM-DD'
+  const addDays = P.addDays;  // 날짜 더하기
+
+  // 'YYYY-MM-DD' 문자열을 로컬 시간 기준 Date 로 바꿈. new Date('2026-11-28')은 UTC로 해석돼서 쓰지 않음.
+  function parseYmd(s) {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  // 오늘 0시의 Date 를 돌려줌.
+  function todayDate() {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+
+  // '11월 28일 토요일' 같은 읽기 좋은 날짜 글자를 만듦.
+  function fmtDate(s) {
+    const d = parseYmd(s);
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
+  }
+
+  // 오늘과 가까운 날이면 '오늘·내일·모레·어제'를 붙여 줌.
+  function relLabel(s) {
+    const diff = Math.round((parseYmd(s) - todayDate()) / 86400000);
+    return { '-1': '어제', 0: '오늘', 1: '내일', 2: '모레' }[diff] || '';
+  }
+
+  // 일정의 시간을 사람이 읽는 말로 바꿈. 예: 저녁 7시 30분, 종일, 오후
+  function whenLabel(ev) {
+    if (ev.slot === 'allday') return '종일';
+    if (!ev.time) return SLOT_LABEL[ev.slot];
+    const [hh, mm] = ev.time.split(':').map(Number);
+    let word;
+    if (hh < 6) word = ev.slot === 'evening' ? '밤' : '새벽';
+    else if (hh < 12) word = '오전';
+    else if (hh < 18) word = '오후';
+    else if (hh < 21) word = '저녁';
+    else word = '밤';
+    const h12 = hh % 12 === 0 ? 12 : hh % 12;
+    return `${word} ${h12}시${mm ? ` ${mm}분` : ''}`;
+  }
+
+  // 이름 뒤에 붙는 조사 '이/가'를 받침에 맞게 골라 줌. 예: 남자친구가, 지은이
+  function ga(word) {
+    const c = word.charCodeAt(word.length - 1);
+    if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 ? '이' : '가';
+    return '가';
+  }
+
+  // 겹치지 않는 일정 번호를 만듦. 최신 브라우저의 randomUUID를 쓰고, 없으면 시간+난수로 대신함.
+  function uid() {
+    try {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    } catch (e) { /* 일부 환경에서는 막혀 있을 수 있어서 아래 방식으로 넘어감 */ }
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  // 남이 짐작하기 어려운 연결 코드를 만듦. 헷갈리는 글자(0, o, 1, l, i)는 뺐음.
+  function makeRoomCode() {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const buf = new Uint8Array(12);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+    else for (let i = 0; i < buf.length; i++) buf[i] = Math.floor(Math.random() * 256);
+    let s = '';
+    buf.forEach((b) => { s += abc[b % abc.length]; });
+    return 'ourcal-' + s.slice(0, 6) + '-' + s.slice(6);
+  }
+
+  // 글자를 클립보드에 복사함. 복사 권한이 막힌 환경이면 입력 칸을 선택해 두고 직접 복사하도록 안내함.
+  async function copyText(text, inputEl, okMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg || '복사했어요');
+    } catch (e) {
+      if (inputEl) { inputEl.focus(); inputEl.select(); }
+      toast('자동 복사가 막혀 있어요. 글자를 길게 눌러 복사해 주세요');
+    }
+  }
+
+  // 화면 아래에 잠깐 떴다가 사라지는 안내 문구를 보여 줌.
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  // '삭제'처럼 되돌리기 어려운 버튼은 한 번 누르면 '한 번 더 누르면 …'으로 바뀌고, 두 번째에 실행함.
+  // 브라우저 기본 확인창(confirm)은 일부 환경에서 막혀 있어서 이렇게 직접 만듦.
+  function armOrRun(btn, armedText, fn) {
+    if (btn.classList.contains('armed')) {
+      disarm(btn);
+      fn();
+      return;
+    }
+    btn.dataset.label = btn.textContent;
+    btn.classList.add('armed');
+    btn.textContent = armedText;
+    clearTimeout(btn._armTimer);
+    btn._armTimer = setTimeout(() => disarm(btn), 3000);
+  }
+  function disarm(btn) {
+    clearTimeout(btn._armTimer);
+    if (btn.classList.contains('armed')) {
+      btn.classList.remove('armed');
+      btn.textContent = btn.dataset.label || btn.textContent;
+    }
+  }
+
+  /* ======================================================================
+   * 2. 이 기기 전용 저장 공간 (localStorage)
+   * ----------------------------------------------------------------------
+   * 사파리 개인 정보 보호 모드 등에서는 저장이 막힐 수 있어서, 모든 읽기·쓰기를 try/catch 로 감쌈.
+   * ====================================================================== */
+  const LS = {
+    get(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v == null ? fallback : JSON.parse(v);
+      } catch (e) {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+    del(key) {
+      try { localStorage.removeItem(key); } catch (e) { /* 지울 수 없으면 그냥 넘어감 */ }
+    },
+  };
+  // 저장할 때 쓰는 이름표 모음임.
+  const K = {
+    me: 'ourcal.me',          // 이 폰의 주인 ('a' 또는 'b')
+    room: 'ourcal.room',      // Firebase 연결 코드
+    seen: 'ourcal.lastSeen',  // 마지막으로 '새 일정'을 확인한 시각
+    local: 'ourcal.local',    // 미리보기 모드의 일정 데이터
+    freeEve: 'ourcal.freeEve' // '같이 비는 저녁' 표시를 켰는지
+  };
+
+  /* ======================================================================
+   * 3. 일정 데이터 저장소
+   * ----------------------------------------------------------------------
+   * 일정 한 개의 모양 (Firestore 규칙과 똑같이 맞춰 둠):
+   *   id        겹치지 않는 번호
+   *   who       누구 일정인지: 'a'(남자친구) / 'b'(여자친구) / 'both'(둘이 데이트)
+   *   date      'YYYY-MM-DD'
+   *   slot      'allday' / 'morning' / 'afternoon' / 'evening'
+   *   time      'HH:MM' 또는 ''(모름)
+   *   title     제목 (비어 있으면 화면에 '바쁨'으로 보여 줌)
+   *   memo      메모
+   *   quick     하루 보기의 '빠르게 표시' 버튼으로 만든 일정인지 여부
+   *   createdBy 누가 적었는지 ('a' / 'b') — 상대 대신 적어 준 일정을 구분하는 데 씀
+   *   createdAt, updatedAt  만든 시각, 고친 시각 (밀리초)
+   * ====================================================================== */
+
+  // 저장소나 백업에서 읽은 값을 믿지 않고, 위 모양에 맞는지 하나하나 확인해서 정리함.
+  // 모양이 이상한 값은 null 을 돌려서 아예 버림.
+  function cleanEvent(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const who = ['a', 'b', 'both'].includes(raw.who) ? raw.who : null;
+    const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
+    const slot = ['allday', 'morning', 'afternoon', 'evening'].includes(raw.slot) ? raw.slot : null;
+    if (!who || !date || !slot || typeof raw.id !== 'string' || !raw.id) return null;
+    const time = slot !== 'allday' && typeof raw.time === 'string' && /^\d{2}:\d{2}$/.test(raw.time) ? raw.time : '';
+    return {
+      id: raw.id.slice(0, 64),
+      who,
+      date,
+      slot,
+      time,
+      title: typeof raw.title === 'string' ? raw.title.slice(0, 60) : '',
+      memo: typeof raw.memo === 'string' ? raw.memo.slice(0, 400) : '',
+      quick: !!raw.quick,
+      createdBy: raw.createdBy === 'b' ? 'b' : 'a',
+      createdAt: Number(raw.createdAt) || 0,
+      updatedAt: Number(raw.updatedAt) || 0,
+    };
+  }
+
+  // 이름 값을 정리함. 비어 있으면 처음 이름으로 되돌림.
+  function cleanNames(n) {
+    const out = { a: DEFAULT_NAMES.a, b: DEFAULT_NAMES.b };
+    if (n && typeof n === 'object') {
+      for (const k of ['a', 'b']) {
+        if (typeof n[k] === 'string' && n[k].trim()) out[k] = n[k].trim().slice(0, 12);
+      }
+    }
+    return out;
+  }
+
+  // 데이터가 바뀌었을 때 화면에 알려 주는 아주 작은 '알림 장치'임.
+  function makeEmitter() {
+    const fns = new Set();
+    return {
+      on(fn) { fns.add(fn); return () => fns.delete(fn); },
+      emit() { fns.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); },
+    };
+  }
+
+  // [저장소 A] 이 기기 전용. 미리보기 모드이거나 아직 연결 코드를 안 넣었을 때 씀.
+  function createLocalStore() {
+    const em = makeEmitter();
+    const store = {
+      mode: 'local',
+      status: 'ok',
+      error: '',
+      events: new Map(),
+      names: cleanNames(null),
+      onChange: em.on,
+      // 저장해 둔 값을 읽어 옴.
+      load() {
+        const data = LS.get(K.local, null);
+        this.events = new Map();
+        if (data && Array.isArray(data.events)) {
+          for (const r of data.events) {
+            const ev = cleanEvent(r);
+            if (ev) this.events.set(ev.id, ev);
+          }
+        }
+        this.names = cleanNames(data && data.names);
+      },
+      // 지금 상태를 통째로 저장함. 둘이 쓰는 정도의 양이라 통째로 저장해도 충분히 빠름.
+      persist() {
+        const ok = LS.set(K.local, { events: Array.from(this.events.values()), names: this.names });
+        if (!ok) toast('이 브라우저에 저장하지 못했어요. 개인 정보 보호 모드인지 확인해 주세요.');
+      },
+      async save(ev) { this.events.set(ev.id, ev); this.persist(); em.emit(); },
+      async remove(id) { this.events.delete(id); this.persist(); em.emit(); },
+      async setNames(n) { this.names = cleanNames(n); this.persist(); em.emit(); },
+      async bulk(list) { for (const ev of list) this.events.set(ev.id, ev); this.persist(); em.emit(); },
+      async clearAll() { this.events.clear(); this.persist(); em.emit(); },
+      stop() { /* 이 기기 저장소는 따로 끊을 연결이 없음 */ },
+    };
+    store.load();
+    return store;
+  }
+
+  // [저장소 B] Firebase(Firestore) 공유 저장소. 두 폰이 실시간으로 같은 일정을 봄.
+  // 데이터 위치: rooms/{연결 코드} 문서(이름) + rooms/{연결 코드}/events/{일정 id} 문서들
+  async function createCloudStore(config, room) {
+    const em = makeEmitter();
+    const store = {
+      mode: 'cloud',
+      status: 'wait',
+      error: '',
+      events: new Map(),
+      names: cleanNames(null),
+      room,
+      onChange: em.on,
+    };
+
+    // Firebase SDK는 연결할 때만 불러옴. 미리보기 모드에서는 아예 내려받지 않아서 가벼움.
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+    const [appMod, fs] = await Promise.all([
+      import(base + 'firebase-app.js'),
+      import(base + 'firebase-firestore.js'),
+    ]);
+    // 연결 코드를 바꿔 다시 연결할 수 있게, 코드마다 이름이 다른 앱으로 만듦.
+    const app = appMod.initializeApp(config, 'ourcal-' + room);
+
+    // 오프라인에서도 열리도록 기기에 사본을 저장하는 방식으로 시작함.
+    // 이 기능을 못 쓰는 브라우저면 기본 방식으로 다시 시작함.
+    let db;
+    try {
+      db = fs.initializeFirestore(app, {
+        localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+      });
+    } catch (e) {
+      db = fs.getFirestore(app);
+    }
+
+    const roomRef = fs.doc(db, 'rooms', room);
+    const evCol = fs.collection(db, 'rooms', room, 'events');
+
+    // 연결 오류를 사람이 이해할 수 있는 말로 바꿈.
+    const describe = (err) =>
+      err && err.code === 'permission-denied'
+        ? '연결이 거부됐어요. Firestore 규칙에 적은 연결 코드와 같은지 확인해 주세요.'
+        : '연결이 잠시 불안정해요. 인터넷 연결을 확인해 주세요.';
+    const onError = (err) => {
+      store.status = 'err';
+      store.error = describe(err);
+      em.emit();
+    };
+
+    // 일정 목록을 실시간으로 지켜봄. 상대가 일정을 적으면 몇 초 안에 이쪽 화면이 바뀜.
+    // includeMetadataChanges 를 켜서, '기기 사본(오프라인)'에서 '서버 최신본'으로 바뀌는 순간도 알 수 있게 함.
+    const unsubEvents = fs.onSnapshot(evCol, { includeMetadataChanges: true }, (snap) => {
+      const next = new Map();
+      snap.forEach((d) => {
+        const ev = cleanEvent(Object.assign({}, d.data(), { id: d.id }));
+        if (ev) next.set(ev.id, ev);
+      });
+      store.events = next;
+      // 서버에 닿지 못하고 기기 사본만 보고 있으면 '오프라인'으로 표시함. 적은 일정은 연결되면 자동으로 올라감.
+      store.status = snap.metadata.fromCache ? 'offline' : 'ok';
+      store.error = '';
+      em.emit();
+    }, onError);
+
+    // 둘의 이름도 실시간으로 지켜봄.
+    const unsubRoom = fs.onSnapshot(roomRef, (snap) => {
+      store.names = cleanNames((snap.data() || {}).names);
+      em.emit();
+    }, onError);
+
+    store.save = (ev) => fs.setDoc(fs.doc(evCol, ev.id), ev);
+    store.remove = (id) => fs.deleteDoc(fs.doc(evCol, id));
+    store.setNames = (n) => fs.setDoc(roomRef, { names: cleanNames(n) }, { merge: true });
+    // 여러 개를 한꺼번에 넣을 때는 묶음 쓰기를 씀. Firestore 한 묶음 한도(500개)보다 작게 400개씩 나눔.
+    store.bulk = async (list) => {
+      for (let i = 0; i < list.length; i += 400) {
+        const batch = fs.writeBatch(db);
+        list.slice(i, i + 400).forEach((ev) => batch.set(fs.doc(evCol, ev.id), ev));
+        await batch.commit();
+      }
+    };
+    // 같이 쓰는 달력은 실수로 통째로 지우면 상대 일정까지 사라져서, '모두 지우기'는 막아 둠.
+    store.clearAll = null;
+    store.stop = () => {
+      unsubEvents();
+      unsubRoom();
+      appMod.deleteApp(app).catch(() => {});
+    };
+    return store;
+  }
+
+  // Firebase를 불러오는 동안 잠깐 쓰는 '빈 저장소'임. 이때 저장을 누르면 기다려 달라고 알려 줌.
+  function createPendingStore(room) {
+    const notReady = () => Promise.reject(new Error('아직 연결하는 중이에요. 잠시 후 다시 해 주세요.'));
+    return {
+      mode: 'cloud', status: 'wait', error: '', room,
+      events: new Map(), names: cleanNames(null),
+      onChange: () => () => {},
+      save: notReady, remove: notReady, setNames: notReady, bulk: notReady,
+      clearAll: null, stop() {},
+    };
+  }
+
+  /* ======================================================================
+   * 4. 계산
+   * ====================================================================== */
+
+  // 앱 전체의 현재 상태임. 화면은 항상 이 값과 저장소 데이터를 보고 다시 그림.
+  const state = {
+    store: null,
+    tab: 'cal',
+    month: (() => { const t = todayDate(); return new Date(t.getFullYear(), t.getMonth(), 1); })(),
+    me: ['a', 'b'].includes(LS.get(K.me, null)) ? LS.get(K.me, null) : null,
+    freeEve: !!LS.get(K.freeEve, false),
+    freeFilter: 'evening',
+    dayDate: null,     // 하루 보기 시트에 띄운 날짜
+    editingId: null,   // 고치는 중인 일정 id (새로 적을 때는 null)
+    lastSeen: Number(LS.get(K.seen, 0)) || 0,
+    backupMode: null,  // 'export' 또는 'import'
+  };
+
+  const nameOf = (k) => (k === 'both' ? '둘이' : (state.store ? state.store.names[k] : DEFAULT_NAMES[k]));
+  const colorVar = (who) => (who === 'both' ? 'var(--us)' : who === 'a' ? 'var(--a)' : 'var(--b)');
+
+  // 일정을 날짜 → 시간대 → 시각 → 만든 순서로 정렬함.
+  function sortEvents(list) {
+    return list.sort((x, y) =>
+      x.date.localeCompare(y.date) ||
+      SLOT_ORDER[x.slot] - SLOT_ORDER[y.slot] ||
+      (x.time || '99').localeCompare(y.time || '99') ||
+      x.createdAt - y.createdAt);
+  }
+
+  // 날짜별로 일정을 묶은 지도를 만듦. 한 번 그릴 때 한 번만 만들어서 여러 곳에서 같이 씀.
+  function groupByDate() {
+    const map = new Map();
+    for (const ev of state.store.events.values()) {
+      if (!map.has(ev.date)) map.set(ev.date, []);
+      map.get(ev.date).push(ev);
+    }
+    return map;
+  }
+
+  function eventsOn(ds) {
+    return sortEvents(Array.from(state.store.events.values()).filter((e) => e.date === ds));
+  }
+
+  // 일정이 해당 시간대를 차지하는지 확인함. 종일 일정은 세 칸 모두 차지함.
+  const covers = (ev, slot) => ev.slot === 'allday' || ev.slot === slot;
+
+  // 하루 동안 누가 어느 칸이 바쁜지 계산함.
+  //   occ.a / occ.b : 각자 바쁜 칸, occ.us : 데이트가 잡힌 칸
+  //   occ.free      : 둘 다 비어 있고 데이트도 없는 칸 목록
+  function occupancy(list) {
+    const occ = { a: {}, b: {}, us: {} };
+    for (const s of SLOTS) {
+      occ.us[s] = list.some((e) => e.who === 'both' && covers(e, s));
+      occ.a[s] = list.some((e) => e.who === 'a' && covers(e, s));
+      occ.b[s] = list.some((e) => e.who === 'b' && covers(e, s));
+    }
+    occ.free = SLOTS.filter((s) => !occ.us[s] && !occ.a[s] && !occ.b[s]);
+    occ.hasDate = SLOTS.some((s) => occ.us[s]);
+    return occ;
+  }
+
+  // 이 폰 주인 입장에서 '상대가 새로 적은 일정'인지 확인함.
+  function isNewForMe(ev) {
+    return !!state.me && ev.createdBy !== state.me && ev.createdAt > state.lastSeen && ev.date >= ymd(todayDate());
+  }
+
+  /* ======================================================================
+   * 5. 화면 그리기
+   * ====================================================================== */
+
+  function renderAll() {
+    if (!state.store) return;
+    const map = groupByDate();
+    renderHeader();
+    renderNames();
+    if (state.tab === 'cal') {
+      renderNews();
+      renderCalendar(map);
+      renderUpcoming(map);
+    } else if (state.tab === 'free') {
+      renderFree(map);
+    } else {
+      renderSettings();
+    }
+    if ($('#daySheet').open) renderDay();
+  }
+
+  // 머리글: 달력 탭이면 '11월 2026', 다른 탭이면 화면 이름을 보여 줌.
+  function renderHeader() {
+    const isCal = state.tab === 'cal';
+    $('#prevMonth').hidden = !isCal;
+    $('#nextMonth').hidden = !isCal;
+    $('#goToday').hidden = !isCal;
+    $('#fab').hidden = state.tab === 'set';
+    const title = $('#headTitle');
+    if (isCal) {
+      const m = state.month;
+      title.replaceChildren(
+        `${m.getMonth() + 1}월`,
+        h('span', { class: 'sr-only', text: ` ${m.getFullYear()}년` }),
+        h('span', { style: 'font-family: var(--font-ui); font-size: 15px; color: var(--muted); margin-left: 8px', 'aria-hidden': 'true', text: m.getFullYear() })
+      );
+    } else {
+      title.textContent = state.tab === 'free' ? '같이 비는 날' : '설정';
+    }
+  }
+
+  // 범례·선택지 곳곳에 들어가는 이름을 현재 이름으로 맞춤.
+  function renderNames() {
+    $('#lgA').textContent = nameOf('a');
+    $('#lgB').textContent = nameOf('b');
+    $('#wLabelA').textContent = nameOf('a');
+    $('#wLabelB').textContent = nameOf('b');
+    $('#meLabelA').textContent = nameOf('a');
+    $('#meLabelB').textContent = nameOf('b');
+    $('#whoA').textContent = nameOf('a');
+    $('#whoB').textContent = nameOf('b');
+    $('#freeToggle').setAttribute('aria-pressed', String(state.freeEve));
+  }
+
+  // 상대가 새로 적은 일정이 있으면 달력 위에 알려 줌. 푸시 알림 대신 쓰는 무료 방법임.
+  function renderNews() {
+    const fresh = Array.from(state.store.events.values()).filter(isNewForMe);
+    const box = $('#news');
+    if (!fresh.length) { box.hidden = true; return; }
+    const other = state.me === 'a' ? 'b' : 'a';
+    const nm = nameOf(other);
+    $('#newsText').textContent = `${nm}${ga(nm)} 새 일정 ${fresh.length}개를 적었어요. ‘새 일정’ 표시를 확인해 보세요.`;
+    box.hidden = false;
+  }
+
+  // 달력을 그림. 각 날짜 칸 = 날짜 숫자 + '엮음'(위 줄 남자친구, 아래 줄 여자친구, 세 칸은 오전·오후·저녁).
+  // 항상 6주(42칸)를 그려서, 달이 바뀌어도 높이가 들쭉날쭉하지 않게 함.
+  // 앞뒤 달의 날짜도 흐리게 보여 주는데, 특히 월말에 다음 주 일정을 바로 볼 수 있어서 편함.
+  function renderCalendar(map) {
+    const cal = $('#cal');
+    cal.replaceChildren();
+    DOW.forEach((d, i) => cal.append(h('div', { class: 'dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''), 'aria-hidden': 'true', text: d })));
+
+    const y = state.month.getFullYear();
+    const m = state.month.getMonth();
+    const offset = new Date(y, m, 1).getDay();    // 1일이 무슨 요일인지 (일요일=0)
+    const start = new Date(y, m, 1 - offset);     // 달력 첫 칸(그 주 일요일) 날짜
+    const todayStr = ymd(todayDate());
+
+    for (let i = 0; i < 42; i++) {
+      const dt = addDays(start, i);
+      const ds = ymd(dt);
+      const list = map.get(ds) || [];
+      const occ = occupancy(list);
+      const past = ds < todayStr;
+      const out = dt.getMonth() !== m; // 이번 달이 아닌 앞뒤 달의 날짜인지
+
+      const cls = ['day'];
+      if (dt.getDay() === 0) cls.push('sun');
+      if (dt.getDay() === 6) cls.push('sat');
+      if (ds === todayStr) cls.push('today');
+      if (past) cls.push('past');
+      if (out) cls.push('out');
+
+      // 엮음: 위 줄(a) 3칸 + 아래 줄(b) 3칸. 데이트 칸은 두 줄 모두 적색으로 칠함.
+      const weave = h('span', { class: 'weave', 'aria-hidden': 'true' });
+      for (const p of ['a', 'b']) {
+        for (const s of SLOTS) {
+          weave.append(h('i', { class: occ.us[s] ? 'on-us' : occ[p][s] ? 'on-' + p : null }));
+        }
+      }
+
+      // 데이트가 잡힌 날은 ♥, '같이 비는 저녁'을 켜 두었으면 비는 저녁에 ♡ 표시를 함.
+      let mark = null;
+      if (occ.hasDate) mark = h('span', { class: 'mark', 'aria-hidden': 'true', text: '♥' });
+      else if (state.freeEve && !past && occ.free.includes('evening')) mark = h('span', { class: 'mark', 'aria-hidden': 'true', text: '♡' });
+
+      cal.append(h('button', {
+        class: cls.join(' '),
+        type: 'button',
+        'aria-label': dayAria(ds, list, occ, past),
+        onclick: () => openDay(ds),
+      }, [h('span', { class: 'num', text: dt.getDate() }), weave, mark]));
+    }
+  }
+
+  // 화면 낭독기(보이스오버)가 날짜 칸을 읽을 때 쓰는 설명 글자를 만듦.
+  function dayAria(ds, list, occ, past) {
+    let s = fmtDate(ds) + (relLabel(ds) ? `, ${relLabel(ds)}` : '') + '. ';
+    s += list.length
+      ? sortEvents(list.slice()).map((e) => `${nameOf(e.who)} ${whenLabel(e)} ${e.title || '바쁨'}`).join(', ')
+      : '일정 없음';
+    if (!past && !occ.hasDate && occ.free.length) s += `. 같이 비는 시간 ${occ.free.map((x) => SLOT_LABEL[x]).join(', ')}`;
+    return s;
+  }
+
+  // 일정 한 줄을 만듦. 누르면 고치기 시트가 열림.
+  function eventRow(ev) {
+    const sub = [nameOf(ev.who), whenLabel(ev)];
+    // 상대 대신 적어 준 일정이면 누가 적었는지 같이 보여 줌.
+    if (ev.who !== 'both' && ev.createdBy !== ev.who) sub.push(`${nameOf(ev.createdBy)}${ga(nameOf(ev.createdBy))} 대신 적음`);
+    return h('button', { class: 'item', type: 'button', onclick: () => openEdit({ id: ev.id }) }, [
+      h('span', { class: 'bar', style: `--c: ${colorVar(ev.who)}` }),
+      h('span', null, [
+        h('span', { class: 't' + (ev.title ? '' : ' busy'), text: ev.title || '바쁨' }),
+        h('span', { class: 's', text: sub.join(', ') + (ev.memo ? `, ${ev.memo}` : '') }),
+      ]),
+      isNewForMe(ev) ? h('span', { class: 'badge', text: '새 일정' }) : h('span'),
+    ]);
+  }
+
+  // 오늘부터 2주 동안의 일정을 날짜별로 보여 줌.
+  function renderUpcoming(map) {
+    const ul = $('#upcoming');
+    ul.replaceChildren();
+    const t = todayDate();
+    let count = 0;
+    for (let i = 0; i < 14; i++) {
+      const ds = ymd(addDays(t, i));
+      const list = sortEvents((map.get(ds) || []).slice());
+      if (!list.length) continue;
+      count += list.length;
+      ul.append(h('li', { class: 'date-head', text: fmtDate(ds) + (relLabel(ds) ? ` (${relLabel(ds)})` : '') }));
+      for (const ev of list) ul.append(h('li', null, [eventRow(ev)]));
+    }
+    if (!count) {
+      ul.append(h('li', { class: 'empty', text: '앞으로 2주 동안 적힌 일정이 없어요. 날짜를 눌러 바쁜 시간을 표시해 보세요.' }));
+      if (state.store.mode === 'local' && state.store.events.size === 0) {
+        ul.append(h('li', null, [h('button', { class: 'btn', type: 'button', text: '예시 일정 넣어 보기', onclick: addSamples })]));
+      }
+    }
+  }
+
+  // '같이 비는 날' 탭: 앞으로 30일 중 둘 다 비어 있는 시간을 모아 보여 줌.
+  function renderFree(map) {
+    $$('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === state.freeFilter)));
+    const box = $('#freeList');
+    box.replaceChildren();
+    const t = todayDate();
+    let freeCount = 0;
+
+    for (let i = 0; i < 30; i++) {
+      const dt = addDays(t, i);
+      const ds = ymd(dt);
+      const list = map.get(ds) || [];
+      const occ = occupancy(list);
+      if (i === 0) {
+        // 오늘은 이미 지난 시간대를 빼고 보여 줌. 12시가 지나면 오전, 18시가 지나면 오후를 뺌.
+        const hr = new Date().getHours();
+        occ.free = occ.free.filter((s) => !((s === 'morning' && hr >= 12) || (s === 'afternoon' && hr >= 18)));
+      }
+      const weekend = dt.getDay() === 0 || dt.getDay() === 6;
+
+      // 고른 범위에 맞는 날만 남김.
+      let show;
+      if (state.freeFilter === 'evening') show = occ.hasDate || occ.free.includes('evening');
+      else if (state.freeFilter === 'weekend') show = weekend && (occ.hasDate || occ.free.length > 0);
+      else show = occ.hasDate || occ.free.length > 0;
+      if (!show) continue;
+      if (!occ.hasDate) freeCount++;
+
+      const dayCls = 'd' + (dt.getDay() === 0 ? ' sun' : dt.getDay() === 6 ? ' sat' : '');
+      const label = fmtDate(ds) + (relLabel(ds) ? ` (${relLabel(ds)})` : '');
+      let detail;
+      let action;
+      if (occ.hasDate) {
+        // 이미 데이트가 있는 날은 그 일정을 보여 주고, 누르면 하루 보기로 감.
+        const dates = list.filter((e) => e.who === 'both').map((e) => e.title || '데이트');
+        detail = h('div', { class: 'slots' }, [h('span', { style: 'color: var(--us); font-size: 14px', text: `♥ ${dates.join(', ')}` })]);
+        action = h('button', { class: 'plan-btn', type: 'button', text: '보기', onclick: () => openDay(ds) });
+      } else {
+        const tags = occ.free.length === 3 ? ['하루 종일'] : occ.free.map((s) => SLOT_LABEL[s]);
+        detail = h('div', { class: 'slots' }, tags.map((x) => h('span', { class: 'slot-tag', text: x })));
+        const slot = occ.free.includes('evening') ? 'evening' : occ.free[0];
+        action = h('button', { class: 'plan-btn', type: 'button', text: '데이트 잡기', onclick: () => openEdit({ preset: { who: 'both', date: ds, slot } }) });
+      }
+      box.append(h('div', { class: 'free-row' }, [h('div', null, [h('div', { class: dayCls, text: label }), detail]), action]));
+    }
+
+    const what = { evening: '저녁이 같이 비는 날', weekend: '같이 비는 주말', all: '조금이라도 같이 비는 날' }[state.freeFilter];
+    let summary = `앞으로 30일 중 ${what}은 ${freeCount}일이에요.`;
+    if (state.store.events.size === 0) summary += ' 아직 적힌 일정이 없어서 모든 날이 비어 보여요.';
+    $('#freeSummary').textContent = summary;
+    if (!box.children.length) box.append(h('p', { class: 'empty', text: '이 범위에는 같이 비는 날이 없어요. ‘전부’를 눌러 다른 시간대도 확인해 보세요.' }));
+  }
+
+  // 설정 탭을 그림.
+  function renderSettings() {
+    $$('input[name="me"]').forEach((r) => { r.checked = r.value === state.me; });
+    // 이름을 고치는 도중에는 입력 칸을 덮어쓰지 않음 (상대가 바꾼 이름이 들어와도 타이핑이 끊기지 않게).
+    if (document.activeElement !== $('#nameA')) $('#nameA').value = nameOf('a');
+    if (document.activeElement !== $('#nameB')) $('#nameB').value = nameOf('b');
+    $('#demoBlock').hidden = state.store.mode !== 'local';
+    renderSync();
+  }
+
+  // '같이 쓰기' 영역: 미리보기 모드 / 코드 입력 / 연결 상태 중 하나를 보여 줌.
+  function renderSync() {
+    const body = $('#syncBody');
+    // 화면을 다시 그리기 전에 입력 중이던 연결 코드를 기억해 둠.
+    // 코드를 카톡에 붙이러 다녀오면 화면이 다시 그려지는데, 이때 코드가 사라지지 않게 하려는 것임.
+    const typed = $('#roomInput') ? $('#roomInput').value : '';
+    body.replaceChildren();
+
+    if (!FIREBASE_CONFIG) {
+      body.append(
+        h('p', { class: 'status wait', text: '미리보기 모드예요. 일정이 이 기기에만 저장돼요.' }),
+        h('p', { class: 'hint', text: '둘이 같은 달력을 보려면 함께 받은 안내서(README)대로 무료 Firebase를 만들고, 코드 맨 위 FIREBASE_CONFIG 자리에 설정을 붙여 넣어 주세요.' })
+      );
+      return;
+    }
+
+    const room = LS.get(K.room, '');
+    if (!room) {
+      const input = h('input', { type: 'text', id: 'roomInput', placeholder: '연결 코드', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': '연결 코드' });
+      input.value = typed;
+      body.append(
+        h('p', { class: 'hint', text: '두 폰에 똑같은 연결 코드를 넣어야 같은 달력을 봐요. 이 코드는 Firestore 규칙에도 똑같이 적어 둬야 해요.' }),
+        h('div', { class: 'row' }, [input]),
+        h('div', { class: 'btn-row' }, [
+          h('button', { class: 'btn', type: 'button', text: '새 코드 만들기', onclick: () => {
+            input.value = makeRoomCode();
+            copyText(input.value, input, '새 코드를 만들어 복사했어요. 카톡 ‘나와의 채팅’에 붙여 두세요.');
+          } }),
+          h('button', { class: 'btn primary grow', type: 'button', text: '연결하기', onclick: () => connect(input.value.trim()) }),
+        ])
+      );
+      return;
+    }
+
+    const st = state.store;
+    const ok = st.mode === 'cloud' && st.status === 'ok';
+    const err = st.mode === 'cloud' && st.status === 'err';
+    const offline = st.mode === 'cloud' && st.status === 'offline';
+    const statusText = ok
+      ? '연결됐어요. 상대 폰과 실시간으로 같이 보고 있어요.'
+      : err
+        ? st.error
+        : offline
+          ? '지금은 오프라인이에요. 적은 일정은 이 폰에 먼저 저장되고, 인터넷이 되면 자동으로 올라가요.'
+          : '연결하는 중이에요…';
+    body.append(
+      h('p', { class: 'status ' + (ok ? 'ok' : err ? 'err' : 'wait'), text: statusText }),
+      h('p', { class: 'hint', text: `연결 코드: ${room}` })
+    );
+
+    // 연결 전 이 기기에만 적어 둔 일정이 있으면, 같이 쓰는 달력으로 옮길지 물어봄.
+    const localCount = (LS.get(K.local, null) || { events: [] }).events.length || 0;
+    if ((ok || offline) && localCount > 0) {
+      body.append(
+        h('p', { class: 'hint', text: `연결 전에 이 기기에만 적어 둔 일정이 ${localCount}개 있어요.` }),
+        h('div', { class: 'btn-row' }, [h('button', { class: 'btn', type: 'button', text: '같이 쓰는 달력으로 옮기기', onclick: migrateLocal })])
+      );
+    }
+
+    const copyBtn = h('button', { class: 'btn', type: 'button', text: '연결 코드 복사', onclick: () => copyText(room, null, '연결 코드를 복사했어요') });
+    const off = h('button', { class: 'btn danger', type: 'button', text: '연결 끊기' });
+    off.addEventListener('click', () => armOrRun(off, '한 번 더 누르면 끊어요', disconnect));
+    body.append(h('div', { class: 'btn-row' }, [copyBtn, off]));
+  }
+
+  /* ======================================================================
+   * 6. 시트 (하루 보기, 일정 적기, 처음 사용자 고르기)
+   * ====================================================================== */
+
+  // 시트를 엶. 오래된 브라우저라서 showModal이 없으면 그냥 open 속성으로 보여 줌.
+  function showSheet(id) {
+    const d = $(id);
+    if (d.open) return;
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+  }
+  function closeSheet(id) {
+    const d = $(id);
+    if (!d.open) return;
+    if (typeof d.close === 'function') d.close();
+    else d.removeAttribute('open');
+  }
+
+  // ---------- 하루 보기 ----------
+  function openDay(ds) {
+    state.dayDate = ds;
+    renderDay();
+    showSheet('#daySheet');
+  }
+
+  function renderDay() {
+    const ds = state.dayDate;
+    if (!ds) return;
+    const list = eventsOn(ds);
+    const occ = occupancy(list);
+
+    $('#dayTitle').textContent = fmtDate(ds) + (relLabel(ds) ? ` (${relLabel(ds)})` : '');
+    $('#daySub').textContent = occ.hasDate
+      ? '이 날은 데이트가 잡혀 있어요 ♥'
+      : occ.free.length === 3
+        ? '둘 다 하루 종일 비어 있어요'
+        : occ.free.length
+          ? `같이 비는 시간: ${occ.free.map((s) => SLOT_LABEL[s]).join(', ')}`
+          : '같이 비는 시간이 없어요';
+
+    // '내 시간 빠르게 표시' 버튼을 이 폰 주인의 색으로 칠하고, 이미 바쁜 칸은 눌린 상태로 보여 줌.
+    const quick = $('#quick');
+    const me = state.me || 'a';
+    quick.style.setProperty('--me', me === 'a' ? 'var(--a)' : 'var(--b)');
+    quick.style.setProperty('--on-me', me === 'a' ? 'var(--on-a)' : 'var(--on-b)');
+    $('#quickLabel').textContent = `${nameOf(me)}의 바쁜 시간 (한 번 더 누르면 지워져요)`;
+    const mine = list.filter((e) => e.who === me);
+    $$('#quick [data-slot]').forEach((b) => {
+      const s = b.dataset.slot;
+      const on = s === 'allday' ? mine.some((e) => e.slot === 'allday') : mine.some((e) => covers(e, s));
+      b.setAttribute('aria-pressed', String(on));
+    });
+
+    const ul = $('#dayList');
+    ul.replaceChildren();
+    if (!list.length) ul.append(h('li', { class: 'empty', text: '아직 적힌 일정이 없어요.' }));
+    for (const ev of list) ul.append(h('li', null, [eventRow(ev)]));
+  }
+
+  // 빠른 표시 버튼을 눌렀을 때: 없으면 '바쁨'을 만들고, 빠른 표시로 만든 게 있으면 지움.
+  function quickToggle(slot) {
+    if (!state.me) { openWho(); return; }
+    const ds = state.dayDate;
+    const mine = eventsOn(ds).filter((e) => e.who === state.me);
+    const word = slot === 'allday' ? '하루 종일' : SLOT_LABEL[slot];
+
+    // 1) 같은 칸에 빠른 표시로 만든 '바쁨'이 있으면 지움 (토글 끄기).
+    const exact = mine.find((e) => e.quick && !e.title && e.slot === slot);
+    if (exact) {
+      Promise.resolve(state.store.remove(exact.id)).catch(showSaveError);
+      toast(`${word} 표시를 지웠어요`);
+      return;
+    }
+    // 2) 제목이 있는 일정이나 종일 일정이 이미 그 칸을 차지하면, 실수로 지우지 않게 목록에서 고치도록 안내함.
+    const blocking = slot === 'allday' ? mine.find((e) => e.slot === 'allday') : mine.find((e) => covers(e, slot));
+    if (blocking) {
+      toast('이미 적힌 일정이 있어요. 아래 목록에서 눌러 고쳐 주세요.');
+      return;
+    }
+    // 3) 비어 있으면 '바쁨'을 새로 만듦.
+    const now = Date.now();
+    const ev = cleanEvent({ id: uid(), who: state.me, date: ds, slot, time: '', title: '', memo: '', quick: true, createdBy: state.me, createdAt: now, updatedAt: now });
+    Promise.resolve(state.store.save(ev)).catch(showSaveError);
+    toast(`${word} 바쁨으로 표시했어요`);
+  }
+
+  // ---------- 일정 적기·고치기 ----------
+  function setRadio(name, value) {
+    $$(`input[name="${name}"]`).forEach((r) => { r.checked = r.value === value; });
+  }
+  function getRadio(name) {
+    const r = $(`input[name="${name}"]:checked`);
+    return r ? r.value : null;
+  }
+
+  // opts: { id } 이면 그 일정을 고치고, { preset: {...} } 이면 미리 채운 값으로 새로 적음.
+  function openEdit(opts) {
+    const ev = opts && opts.id ? state.store.events.get(opts.id) : null;
+    state.editingId = ev ? ev.id : null;
+    const p = ev || Object.assign(
+      { who: state.me || 'a', date: ymd(todayDate()), slot: 'evening', time: '', title: '', memo: '' },
+      (opts && opts.preset) || {}
+    );
+    $('#editTitle').textContent = ev ? '일정 고치기' : '일정 적기';
+    $('#fTextField').hidden = !!ev; // 고칠 때는 문장 입력 칸을 숨겨서 화면을 단순하게 함
+    $('#fText').value = '';
+    $('#parseNote').textContent = '카톡 약속 문장을 붙여 넣으면 날짜와 시간을 채워 줘요.';
+    setRadio('who', p.who);
+    $('#fDate').value = p.date;
+    setRadio('slot', p.slot);
+    $('#fTime').value = p.time || '';
+    $('#fTitle').value = p.title || '';
+    $('#fMemo').value = p.memo || '';
+    const del = $('#fDelete');
+    disarm(del);
+    del.hidden = !ev;
+    showSheet('#editSheet');
+  }
+
+  // 문장 입력 칸에 글자를 넣으면 잠깐 기다렸다가(타이핑 중 깜빡임 방지) 해석해서 아래 칸을 채움.
+  let parseTimer = 0;
+  function onParseInput() {
+    clearTimeout(parseTimer);
+    parseTimer = setTimeout(() => {
+      const text = $('#fText').value;
+      const note = $('#parseNote');
+      if (!text.trim()) {
+        note.textContent = '카톡 약속 문장을 붙여 넣으면 날짜와 시간을 채워 줘요.';
+        return;
+      }
+      const r = P.parseSchedule(text);
+      if (r.date) $('#fDate').value = r.date;
+      if (r.slot) setRadio('slot', r.slot);
+      if (r.found) $('#fTime').value = r.time || '';
+      if (r.who) setRadio('who', r.who);
+      if (r.title) $('#fTitle').value = r.title;
+      if (r.found) {
+        const parts = [];
+        parts.push(r.date ? fmtDate(r.date) : '날짜는 직접 골라 주세요');
+        if (r.slot) parts.push(whenLabel({ slot: r.slot, time: r.time || '' }));
+        if (r.title) parts.push(`“${r.title}”`);
+        note.textContent = `채웠어요: ${parts.join(', ')}. 아래에서 확인해 주세요.`;
+      } else {
+        note.textContent = '날짜나 시간을 찾지 못했어요. 아래에서 직접 골라 주세요.';
+      }
+    }, 250);
+  }
+
+  function saveEdit() {
+    const who = getRadio('who');
+    const date = $('#fDate').value;
+    const slot = getRadio('slot');
+    if (!date) { toast('날짜를 골라 주세요'); return; }
+    if (!who || !slot) { toast('누구 일정인지와 시간대를 골라 주세요'); return; }
+    const now = Date.now();
+    const prev = state.editingId ? state.store.events.get(state.editingId) : null;
+    const title = $('#fTitle').value.trim();
+    const ev = cleanEvent({
+      id: prev ? prev.id : uid(),
+      who,
+      date,
+      slot,
+      time: slot === 'allday' ? '' : ($('#fTime').value || ''),
+      title,
+      memo: $('#fMemo').value.trim(),
+      // 제목을 적었으면 더 이상 '빠른 표시'가 아님 (빠른 표시 버튼으로 실수로 지워지지 않게 함).
+      quick: prev ? prev.quick && !title : false,
+      createdBy: prev ? prev.createdBy : (state.me || 'a'),
+      createdAt: prev ? prev.createdAt : now,
+      updatedAt: now,
+    });
+    if (!ev) { toast('입력한 값을 다시 확인해 주세요'); return; }
+    closeSheet('#editSheet');
+    // 저장 완료를 기다리지 않고 바로 닫음. 오프라인이어도 화면에는 즉시 반영되고, 연결되면 올라감.
+    Promise.resolve(state.store.save(ev)).catch(showSaveError);
+    toast(prev ? '고쳤어요' : '적었어요');
+  }
+
+  function deleteEdit() {
+    const id = state.editingId;
+    if (!id) return;
+    closeSheet('#editSheet');
+    Promise.resolve(state.store.remove(id)).catch(showSaveError);
+    toast('지웠어요');
+  }
+
+  function showSaveError(err) {
+    toast((err && err.message && /연결/.test(err.message)) ? err.message : '저장하지 못했어요. 인터넷 연결이나 연결 코드를 확인해 주세요.');
+  }
+
+  // ---------- 처음 사용자 고르기 ----------
+  function openWho() { renderNames(); showSheet('#whoSheet'); }
+  function setMe(v) {
+    state.me = v;
+    LS.set(K.me, v);
+    closeSheet('#whoSheet');
+    renderAll();
+    toast(`${nameOf(v)} 폰으로 정했어요`);
+  }
+
+  /* ======================================================================
+   * 7. 연결, 백업, 예시 데이터, 버튼 연결, 시작
+   * ====================================================================== */
+
+  // 지금 설정에 맞는 저장소로 갈아 끼움. (미리보기 ↔ Firebase)
+  async function switchStore() {
+    if (state.store) state.store.stop();
+    const room = LS.get(K.room, '');
+    if (FIREBASE_CONFIG && room) {
+      state.store = createPendingStore(room);
+      renderAll();
+      try {
+        const store = await createCloudStore(FIREBASE_CONFIG, room);
+        state.store = store;
+        store.onChange(renderAll);
+      } catch (e) {
+        console.error(e);
+        state.store.status = 'err';
+        state.store.error = 'Firebase를 불러오지 못했어요. 인터넷 연결과 FIREBASE_CONFIG 값을 확인해 주세요.';
+      }
+    } else {
+      const store = createLocalStore();
+      state.store = store;
+      store.onChange(renderAll);
+    }
+    renderAll();
+  }
+
+  async function connect(code) {
+    // Firestore 문서 이름에 쓸 수 없는 글자('/')나 너무 짧은 코드를 막음.
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(code)) {
+      toast('연결 코드는 영문·숫자·-·_ 로 8자 이상 적어 주세요');
+      return;
+    }
+    // 규칙 파일에 들어 있는 예시 코드를 그대로 쓰면 아무나 짐작할 수 있어서 막음.
+    if (code === 'PUT-YOUR-ROOM-CODE-HERE') {
+      toast('예시 코드 말고 ‘새 코드 만들기’로 만든 코드를 써 주세요');
+      return;
+    }
+    LS.set(K.room, code);
+    await switchStore();
+  }
+
+  async function disconnect() {
+    LS.del(K.room);
+    await switchStore();
+    toast('연결을 끊었어요. 이제 이 기기에만 저장돼요.');
+  }
+
+  // 연결 전에 이 기기에만 적어 둔 일정을 같이 쓰는 달력으로 옮김.
+  async function migrateLocal() {
+    const local = createLocalStore();
+    const list = Array.from(local.events.values());
+    if (!list.length) return;
+    try {
+      await state.store.bulk(list);
+      await local.clearAll();
+      toast(`${list.length}개를 옮겼어요`);
+      renderAll();
+    } catch (e) {
+      showSaveError(e);
+    }
+  }
+
+  // 미리보기용 예시 일정을 오늘 기준 날짜로 만들어 넣음. 실제 같이 쓰는 달력에는 넣지 않음.
+  function addSamples() {
+    if (state.store.mode !== 'local') return;
+    const t = todayDate();
+    const d = (n) => ymd(addDays(t, n));
+    const now = Date.now();
+    const raw = [
+      { who: 'b', date: d(1), slot: 'evening', time: '19:00', title: '대학 동기 모임', createdBy: 'b' },
+      { who: 'a', date: d(2), slot: 'afternoon', quick: true, createdBy: 'a' },
+      { who: 'b', date: d(3), slot: 'allday', title: '가족 행사', createdBy: 'a' },
+      { who: 'b', date: d(5), slot: 'evening', quick: true, createdBy: 'b' },
+      { who: 'a', date: d(6), slot: 'evening', time: '18:30', title: '팀 회식', createdBy: 'a' },
+      { who: 'both', date: d(8), slot: 'evening', time: '18:00', title: '성수 전시 보고 저녁', memo: '전시 6시 예약', createdBy: 'a' },
+      { who: 'b', date: d(10), slot: 'morning', time: '09:00', title: '필라테스', createdBy: 'b' },
+      { who: 'a', date: d(12), slot: 'allday', title: '출장', createdBy: 'a' },
+      { who: 'b', date: d(13), slot: 'evening', title: '친구 생일', createdBy: 'b' },
+      { who: 'b', date: d(16), slot: 'afternoon', quick: true, createdBy: 'b' },
+      { who: 'a', date: d(18), slot: 'morning', quick: true, createdBy: 'a' },
+    ];
+    const list = raw
+      .map((r, i) => cleanEvent(Object.assign({ id: uid(), time: '', title: '', memo: '', quick: false, createdAt: now - i, updatedAt: now }, r)))
+      .filter(Boolean);
+    state.store.bulk(list);
+    toast('예시 일정을 넣었어요. 설정에서 언제든 지울 수 있어요.');
+  }
+
+  // ---------- 백업 ----------
+  function openBackup(mode) {
+    state.backupMode = mode;
+    const area = $('#backupArea');
+    const text = $('#backupText');
+    area.hidden = false;
+    if (mode === 'export') {
+      $('#backupLabel').textContent = '백업 글자 (메모 앱 등에 붙여 넣어 보관하세요)';
+      $('#backupAction').textContent = '복사하기';
+      text.value = JSON.stringify({ app: 'ourcal', version: 1, names: state.store.names, events: Array.from(state.store.events.values()) });
+    } else {
+      $('#backupLabel').textContent = '보관해 둔 백업 글자를 여기에 붙여 넣어 주세요';
+      $('#backupAction').textContent = '불러오기';
+      text.value = '';
+    }
+  }
+
+  async function runBackupAction() {
+    const text = $('#backupText');
+    if (state.backupMode === 'export') {
+      try {
+        await navigator.clipboard.writeText(text.value);
+        toast('복사했어요');
+      } catch (e) {
+        // 복사 권한이 막힌 환경이면 글자를 선택해 두고 직접 복사하도록 안내함.
+        text.focus();
+        text.select();
+        toast('글자를 길게 눌러 복사해 주세요');
+      }
+      return;
+    }
+    let data;
+    try { data = JSON.parse(text.value); } catch (e) { toast('백업 글자 형식이 아니에요'); return; }
+    const list = (data && Array.isArray(data.events) ? data.events : []).map(cleanEvent).filter(Boolean);
+    if (!list.length) { toast('불러올 일정이 없어요'); return; }
+    try {
+      await state.store.bulk(list);
+      if (data.names) await state.store.setNames(data.names);
+      toast(`${list.length}개를 불러왔어요`);
+      $('#backupArea').hidden = true;
+    } catch (e) {
+      showSaveError(e);
+    }
+  }
+
+  // ---------- 탭 이동 ----------
+  function switchTab(tab) {
+    state.tab = tab;
+    $$('.tabbar [data-tab]').forEach((b) => {
+      if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    $('#view-cal').hidden = tab !== 'cal';
+    $('#view-free').hidden = tab !== 'free';
+    $('#view-set').hidden = tab !== 'set';
+    window.scrollTo(0, 0);
+    renderAll();
+  }
+
+  // ---------- 버튼과 입력 칸 연결 ----------
+  function bind() {
+    $$('.tabbar [data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+    $('#prevMonth').addEventListener('click', () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1); renderAll(); });
+    $('#nextMonth').addEventListener('click', () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1); renderAll(); });
+    $('#goToday').addEventListener('click', () => { const t = todayDate(); state.month = new Date(t.getFullYear(), t.getMonth(), 1); renderAll(); });
+
+    $('#fab').addEventListener('click', () => openEdit({}));
+    $('#freeToggle').addEventListener('click', () => { state.freeEve = !state.freeEve; LS.set(K.freeEve, state.freeEve); renderAll(); });
+    $('#newsOk').addEventListener('click', () => { state.lastSeen = Date.now(); LS.set(K.seen, state.lastSeen); renderAll(); });
+    $$('[data-filter]').forEach((b) => b.addEventListener('click', () => { state.freeFilter = b.dataset.filter; renderAll(); }));
+
+    // 하루 보기 시트
+    $$('#quick [data-slot]').forEach((b) => b.addEventListener('click', () => quickToggle(b.dataset.slot)));
+    $('#dayAdd').addEventListener('click', () => openEdit({ preset: { date: state.dayDate } }));
+    $('#dayDate').addEventListener('click', () => {
+      const occ = occupancy(eventsOn(state.dayDate));
+      openEdit({ preset: { who: 'both', date: state.dayDate, slot: occ.free.includes('evening') || !occ.free.length ? 'evening' : occ.free[0] } });
+    });
+    $('#daySheet').addEventListener('close', () => { state.dayDate = null; });
+
+    // 일정 적기 시트
+    $('#fText').addEventListener('input', onParseInput);
+    $('#fTime').addEventListener('change', () => {
+      // 시각을 고르면 시간대도 그 시각에 맞게 자동으로 바꿔 줌.
+      const v = $('#fTime').value;
+      if (v) setRadio('slot', P.slotFromHour(Number(v.split(':')[0])));
+    });
+    $$('input[name="slot"]').forEach((r) => r.addEventListener('change', () => {
+      // 종일을 고르면 시각은 의미가 없어서 비움.
+      if (r.checked && r.value === 'allday') $('#fTime').value = '';
+    }));
+    $('#fSave').addEventListener('click', saveEdit);
+    $('#fDelete').addEventListener('click', () => armOrRun($('#fDelete'), '한 번 더 누르면 삭제돼요', deleteEdit));
+
+    // 처음 사용자 고르기
+    $$('#whoSheet [data-me]').forEach((b) => b.addEventListener('click', () => setMe(b.dataset.me)));
+
+    // 설정
+    $$('input[name="me"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setMe(r.value); }));
+    const saveNames = () => {
+      Promise.resolve(state.store.setNames({ a: $('#nameA').value, b: $('#nameB').value })).catch(showSaveError);
+    };
+    $('#nameA').addEventListener('change', saveNames);
+    $('#nameB').addEventListener('change', saveNames);
+    $('#exportBtn').addEventListener('click', () => openBackup('export'));
+    $('#importOpen').addEventListener('click', () => openBackup('import'));
+    $('#backupAction').addEventListener('click', runBackupAction);
+    $('#sampleBtn').addEventListener('click', () => {
+      if (state.store.events.size > 0) toast('예시는 일정이 비어 있을 때만 넣을 수 있어요');
+      else addSamples();
+    });
+    $('#wipeBtn').addEventListener('click', () => {
+      if (!state.store.clearAll) return;
+      armOrRun($('#wipeBtn'), '한 번 더 누르면 모두 지워요', () => { state.store.clearAll(); toast('모두 지웠어요'); });
+    });
+
+    // 모든 시트 공통: 닫기 버튼과 바깥(어두운 막) 누르면 닫힘.
+    $$('dialog.sheet').forEach((d) => {
+      d.addEventListener('click', (e) => { if (e.target === d && d.id !== 'whoSheet') d.close(); });
+      $$('[data-close]', d).forEach((b) => b.addEventListener('click', () => d.close()));
+      // '이 폰은 누구 거예요?'는 꼭 골라야 해서 Esc 로 닫히지 않게 함.
+      if (d.id === 'whoSheet') d.addEventListener('cancel', (e) => e.preventDefault());
+    });
+
+    // 앱을 다시 화면에 띄웠을 때 날짜가 바뀌었을 수 있어서 다시 그림 (자정 넘김 대비).
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+  }
+
+  // ---------- 시작 ----------
+  async function init() {
+    // 처음 여는 기기라면 '지금'을 마지막 확인 시각으로 잡아서, 예전 일정이 전부 '새 일정'으로 뜨지 않게 함.
+    if (!state.lastSeen) {
+      state.lastSeen = Date.now();
+      LS.set(K.seen, state.lastSeen);
+    }
+    bind();
+    await switchStore();
+    if (!state.me) openWho();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>
