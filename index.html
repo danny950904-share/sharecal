@@ -20,7 +20,7 @@
  * 우리 달력 스타일 (0.3 — 아이폰 캘린더 느낌)
  * -------------------------------------------------------------------------
  * - 글꼴은 아이폰 기본 글꼴(SF·Apple SD 산돌고딕)을 그대로 씀. 외부 글꼴을 받지 않아서 빠름.
- * - 색은 아이폰 시스템 색을 따름: 남자친구 파랑, 여자친구 노랑, 오늘 빨강. (데이트 구분은 없앰)
+ * - 색: 남자친구 초록, 여자친구 분홍, 오늘 빨강. (0.3.1에서 파랑·노랑 → 초록·분홍으로 바꿈)
  * - 모든 색은 :root 변수로만 쓰고, 어두운 모드에서는 변수 값만 바꿔 끼움.
  * - 아이폰 노치·홈 바 영역(safe area)을 피해서 내용이 가려지지 않게 함.
  * ========================================================================= */
@@ -37,10 +37,10 @@
   --red: #FF3B30;         /* 오늘 날짜 */
   --sel-bg: #000000;      /* 고른 날짜 동그라미 */
   --sel-fg: #FFFFFF;
-  --a: #007AFF;           /* 남자친구 (파랑) */
-  --b: #FFCC00;           /* 여자친구 (노랑) */
+  --a: #34C759;           /* 남자친구 (초록) */
+  --b: #FF4F9A;           /* 여자친구 (분홍) — 오늘 표시 빨강과 헷갈리지 않게 푸른기가 도는 분홍으로 고름 */
   --on-a: #FFFFFF;        /* 각 색 위에 올리는 글자·아이콘 색 */
-  --on-b: #1C1C1E;
+  --on-b: #FFFFFF;
   --link: #007AFF;
   --ok: #34C759;
   --scrim: rgba(0, 0, 0, 0.4);
@@ -61,8 +61,8 @@
     --text: #FFFFFF; --text2: #8E8E93; --sep: #38383A;
     --fill: rgba(118, 118, 128, 0.24);
     --red: #FF453A; --sel-bg: #FFFFFF; --sel-fg: #000000;
-    --a: #0A84FF; --b: #FFD60A;
-    --on-a: #FFFFFF; --on-b: #1C1C1E;
+    --a: #30D158; --b: #FF6EAE;
+    --on-a: #FFFFFF; --on-b: #FFFFFF;
     --link: #0A84FF; --ok: #30D158; --scrim: rgba(0, 0, 0, 0.6);
     color-scheme: dark;
   }
@@ -72,8 +72,8 @@
   --text: #FFFFFF; --text2: #8E8E93; --sep: #38383A;
   --fill: rgba(118, 118, 128, 0.24);
   --red: #FF453A; --sel-bg: #FFFFFF; --sel-fg: #000000;
-  --a: #0A84FF; --b: #FFD60A;
-  --on-a: #FFFFFF; --on-b: #1C1C1E;
+  --a: #30D158; --b: #FF6EAE;
+  --on-a: #FFFFFF; --on-b: #FFFFFF;
   --link: #0A84FF; --ok: #30D158; --scrim: rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
@@ -242,7 +242,7 @@ main {
 /* ---------- 8. 달력 ----------
  * 아이폰 캘린더처럼 날짜 숫자 아래에 작은 색 막대를 붙임.
  * 그 날 일정이 1개면 점, 2개면 조금 긴 막대, 3개 이상이면 더 긴 막대가 됨 (최대 4개 길이까지).
- * 사람마다 따로 그려서 파랑(남자친구)·노랑(여자친구) 막대가 나란히 보임. */
+ * 사람마다 따로 그려서 초록(남자친구)·분홍(여자친구) 막대가 나란히 보임. */
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); }
 .dow {
   text-align: center;
@@ -375,7 +375,6 @@ main {
   padding-left: 16px;
   overflow: hidden;
 }
-#view-free .group { background: transparent; margin: 0; }
 .group.pad { padding: 12px 16px; }
 .group-title {
   margin: 26px 16px 7px 32px;
@@ -474,7 +473,7 @@ body.grouped .tabbar { background: color-mix(in srgb, var(--group-bg) 94%, trans
   max-width: 600px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   height: var(--nav-h);
 }
 .tabbar button {
@@ -539,6 +538,62 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
   #refreshBtn.spin svg { animation: none; }
 }
 
+/* =========================================================================
+ * 0.3.2 추가: 꾸미기 (이 폰 앨범에서 고른 사진을 작게 보여 줌)
+ * ========================================================================= */
+/* 큰 제목 줄 오른쪽 끝의 동그란 사진 */
+.head-sticker {
+  margin-left: auto;
+  align-self: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+/* 일정 없는 날: 사진을 잘리지 않게 통째로 작게 보여 주고 그 아래에 '일정 없음' */
+.ev-empty.with-deco { text-align: center; padding-right: 16px; }
+.deco-empty { display: block; width: 88px; height: 88px; object-fit: contain; margin: 6px auto 8px; }
+/* 설정의 꾸미기 줄 */
+.deco-row { display: flex; align-items: center; gap: 14px; }
+.deco-preview {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--fill) center / cover no-repeat;
+}
+.deco-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* =========================================================================
+ * 0.3.3 추가: '같이 비는 저녁' 표시 복원
+ * -------------------------------------------------------------------------
+ * - 범례 줄 오른쪽 버튼으로 켜고 끔. 켜면 오늘부터 둘 다 저녁이 비는 날의 오른쪽 위에 표시가 붙음.
+ * - 표시는 항상 분홍 하트(♡)로 붙음. (0.3.5에서 하트로 고정함)
+ * ========================================================================= */
+.legend { align-items: center; }
+.toggle-chip {
+  appearance: none;
+  margin-left: auto;
+  border: 0;
+  background: var(--fill);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.toggle-chip[aria-pressed="true"] { background: var(--b); color: var(--on-b); }
+.toggle-chip:active { opacity: 0.6; }
+.day { position: relative; }
+.free-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  pointer-events: none;
+}
+span.free-mark { font-size: 13px; line-height: 1; color: var(--b); }
+
 </style>
 </head>
 <body>
@@ -566,6 +621,7 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
   <div class="title-row">
     <h1 id="headTitle">우리 달력</h1>
     <span class="head-year" id="headYear"></span>
+    <img class="head-sticker" id="headSticker" alt="" hidden>
   </div>
   <!-- 연결 상태 줄: 마지막 업데이트 시각, 오류, 아직 연결 전 안내 -->
   <div class="sync-line" id="syncLine" role="status" aria-live="polite"></div>
@@ -576,9 +632,10 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
       <p id="newsText"></p>
       <button class="link-btn" id="newsOk" type="button">확인했어요</button>
     </div>
-    <div class="legend" aria-hidden="true">
+    <div class="legend">
       <span class="lg" style="--c: var(--a)" id="lgA">남자친구</span>
       <span class="lg" style="--c: var(--b)" id="lgB">여자친구</span>
+      <button class="toggle-chip" id="freeToggle" type="button" aria-pressed="false">♡ 같이 비는 저녁</button>
     </div>
     <div class="cal" id="cal"></div>
     <!-- 고른 날짜의 일정 목록 (아이폰 캘린더처럼 달력 바로 아래에 보여 줌) -->
@@ -587,18 +644,7 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
     <p class="hint center">일정 추가·수정·삭제는 각자 아이폰 캘린더에서 해요.</p>
   </section>
 
-  <!-- ===== 탭 2: 같이 비는 날 ===== -->
-  <section id="view-free" class="view" aria-label="같이 비는 날" hidden>
-    <div class="segmented" role="group" aria-label="보기 범위">
-      <button type="button" data-filter="evening" aria-pressed="true">저녁</button>
-      <button type="button" data-filter="weekend" aria-pressed="false">주말</button>
-      <button type="button" data-filter="all" aria-pressed="false">전부</button>
-    </div>
-    <p class="hint" id="freeSummary"></p>
-    <div class="group" id="freeList"></div>
-  </section>
-
-  <!-- ===== 탭 3: 설정 ===== -->
+  <!-- ===== 탭 2: 설정 ===== -->
   <section id="view-set" class="view" aria-label="설정" hidden>
     <h2 class="group-title">이 폰은 누구 거예요?</h2>
     <div class="group pad">
@@ -616,6 +662,19 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
     <div class="group" id="personStatus"></div>
     <p class="group-foot">이름은 중계 서버 설정의 NAME_A, NAME_B에서 바꿀 수 있어요.</p>
 
+    <h2 class="group-title">꾸미기</h2>
+    <div class="group pad">
+      <div class="deco-row">
+        <span class="deco-preview" id="decoPreview" aria-hidden="true"></span>
+        <div class="deco-btns">
+          <button class="btn" id="decoPick" type="button">사진 고르기</button>
+          <button class="btn danger" id="decoClear" type="button" hidden>지우기</button>
+        </div>
+      </div>
+      <input type="file" id="decoFile" accept="image/*" hidden>
+    </div>
+    <p class="group-foot">이 폰 앨범에서 고른 사진이 달력 제목 옆과 일정 없는 날에 작게 보여요. 사진은 이 폰에만 저장돼요.</p>
+
     <h2 class="group-title">예시로 둘러보기</h2>
     <div class="group">
       <button class="cell-btn" id="demoBtn" type="button">예시로 보기</button>
@@ -631,10 +690,6 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
     <button type="button" data-tab="cal" aria-current="page">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
       달력
-    </button>
-    <button type="button" data-tab="free">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
-      같이 비는 날
     </button>
     <button type="button" data-tab="set">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -865,7 +920,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
  * 동작 방식
  *   - 일정 입력·수정·삭제는 각자 아이폰 캘린더에서만 함.
  *   - 이 앱은 중계 서버(Google Apps Script)에서 두 사람의 iCloud 공개 캘린더를 받아와서 함께 보여 주기만 함.
- *   - 색은 사람만 구분함: 남자친구 파랑, 여자친구 노랑. (0.2에 있던 '데이트' 분홍 구분은 없앰)
+ *   - 색은 사람만 구분함: 남자친구 초록, 여자친구 분홍.
  *
  * 화면 구성 (아이폰 캘린더와 같은 방식)
  *   - 달력: 날짜 숫자 아래에 작은 색 막대. 그 날 일정이 늘어날수록 막대가 길어짐 (점 → 짧은 막대 → 긴 막대).
@@ -887,7 +942,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
   /* ======================================================================
    * 1. 설정값과 작은 도구 함수
    * ====================================================================== */
-  const VERSION = '0.3';
+  const VERSION = '0.3.5';
   const SLOTS = ['morning', 'afternoon', 'evening'];
   const SLOT_LABEL = { morning: '오전', afternoon: '오후', evening: '저녁' };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1050,6 +1105,8 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     relay: 'sharecal.relay',   // 중계 서버 연결 주소 (접근 키 포함)
     cache: 'sharecal.cache',   // 마지막으로 받은 데이터 (앱을 열자마자 바로 보여 주려는 용도)
     seen: 'sharecal.seen',     // 이미 확인한 상대 일정 목록 ('새 일정' 알림용)
+    deco: 'sharecal.deco',     // 꾸미기 사진 (작게 줄인 그림 데이터)
+    freeEve: 'sharecal.freeEve', // '같이 비는 저녁' 표시를 켰는지
   };
 
   // 예전 버전에서 '이 폰은 누구'를 이미 골랐다면 그 값을 이어받음 (다시 묻지 않게).
@@ -1066,7 +1123,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     month: (() => { const t = todayDate(); return new Date(t.getFullYear(), t.getMonth(), 1); })(),
     selected: ymd(todayDate()), // 달력에서 고른 날짜 (처음엔 오늘)
     me: initialMe(),
-    freeFilter: 'evening',
+    freeEve: !!LS.get(K.freeEve, false), // '같이 비는 저녁' 표시를 켰는지 (켜 둔 상태는 이 폰에 기억함)
     names: { ...DEFAULT_NAMES },
     items: [],
     days: new Map(),
@@ -1077,6 +1134,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     demo: false,
     newKeys: new Set(),
     newCount: 0,
+    deco: LS.get(K.deco, ''), // 꾸미기 사진 (없으면 빈 글자)
   };
 
   // 해석할 기간: 두 달 전 1일부터 13개월 뒤까지. 달력을 앞뒤로 넘겨 봐도 넉넉함.
@@ -1337,8 +1395,6 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
       renderNews();
       renderCalendar();
       renderDayList();
-    } else if (state.tab === 'free') {
-      renderFree();
     } else {
       renderSettings();
     }
@@ -1352,11 +1408,14 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     $('#nextMonth').hidden = !isCal;
     $('#navGroup').hidden = state.tab === 'set';
     $('#refreshBtn').classList.toggle('spin', state.status === 'loading');
+    // 꾸미기 사진: 달력 탭의 제목 옆에만 작게 보여 줌.
+    const sticker = $('#headSticker');
+    if (state.deco && isCal) { sticker.src = state.deco; sticker.hidden = false; } else { sticker.hidden = true; }
     if (isCal) {
       $('#headTitle').textContent = `${state.month.getMonth() + 1}월`;
       $('#headYear').textContent = `${state.month.getFullYear()}년`;
     } else {
-      $('#headTitle').textContent = state.tab === 'free' ? '같이 비는 날' : '설정';
+      $('#headTitle').textContent = '설정';
       $('#headYear').textContent = '';
     }
   }
@@ -1401,6 +1460,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     $('#meLabelB').textContent = nameOf('b');
     $('#whoA').textContent = nameOf('a');
     $('#whoB').textContent = nameOf('b');
+    $('#freeToggle').setAttribute('aria-pressed', String(state.freeEve));
   }
 
   // 상대 캘린더에 새 일정이 생겼으면 달력 위에 알려 줌.
@@ -1429,7 +1489,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     for (let d = 1; d <= days; d++) {
       const dt = new Date(y, m, d);
       const ds = ymd(dt);
-      const { day } = dayInfo(ds);
+      const { day, free } = dayInfo(ds);
       const cls = ['day'];
       if (dt.getDay() === 0 || dt.getDay() === 6) cls.push('weekend');
       if (ds === todayStr) cls.push('today');
@@ -1445,11 +1505,20 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
         dots.append(h('i', { style: `--c: var(--${who}); width: ${DOT * n}px` }));
       }
 
+      // '같이 비는 저녁' 표시: 버튼을 켜 두었고, 오늘 이후이며, 두 사람 모두 저녁 일정이 없는 날에 붙임.
+      // 일정을 아직 하나도 못 받아 온 상태(연결 전)에는 모든 날이 비어 보이므로 표시하지 않음.
+      const hasData = state.persons.a.set || state.persons.b.set;
+      const freeEve = state.freeEve && hasData && ds >= todayStr && free.includes('evening');
+      let mark = null;
+      // 표시는 분홍 하트(♡)로 붙임.
+      if (freeEve) mark = h('span', { class: 'free-mark', 'aria-hidden': 'true', text: '♡' });
+
       // 화면 낭독기(보이스오버)가 읽을 설명임.
       let label = fmtDate(ds) + (relLabel(ds) ? `, ${relLabel(ds)}` : '');
       label += counts.a || counts.b
         ? ['a', 'b'].filter((w) => counts[w]).map((w) => `, ${nameOf(w)} 일정 ${counts[w]}개`).join('')
         : ', 일정 없음';
+      if (freeEve) label += ', 둘 다 저녁이 비어요';
 
       cal.append(h('button', {
         class: cls.join(' '),
@@ -1457,7 +1526,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
         'aria-label': label,
         'aria-pressed': String(ds === state.selected),
         onclick: () => selectDate(ds),
-      }, [h('span', { class: 'num', text: d }), dots]));
+      }, [h('span', { class: 'num', text: d }), dots, mark]));
     }
   }
 
@@ -1488,7 +1557,12 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     const ul = $('#dayList');
     ul.replaceChildren();
     if (!day.items.length) {
-      ul.append(h('li', { class: 'ev-empty', text: '일정 없음' }));
+      // 꾸미기 사진을 골라 두었으면, 일정 없는 날에 그 사진을 작게 보여 줌.
+      if (state.deco) {
+        ul.append(h('li', { class: 'ev-empty with-deco' }, [h('img', { class: 'deco-empty', src: state.deco, alt: '' }), '일정 없음']));
+      } else {
+        ul.append(h('li', { class: 'ev-empty', text: '일정 없음' }));
+      }
       return;
     }
     for (const it of day.items) {
@@ -1536,46 +1610,6 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     renderAll();
   }
 
-  // '같이 비는 날' 탭: 앞으로 30일 중 둘 다 비는 시간을 모아 보여 줌. 누르면 달력의 그 날로 감.
-  function renderFree() {
-    $$('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === state.freeFilter)));
-    const box = $('#freeList');
-    box.replaceChildren();
-    const t = todayDate();
-    let freeCount = 0;
-    const group = h('div', { class: 'ev-list' });
-    for (let i = 0; i < 30; i++) {
-      const dt = addDays(t, i);
-      const ds = ymd(dt);
-      let { free } = dayInfo(ds);
-      if (i === 0) {
-        const hr = new Date().getHours();
-        free = free.filter((s) => !((s === 'morning' && hr >= 12) || (s === 'afternoon' && hr >= 18)));
-      }
-      const weekend = dt.getDay() === 0 || dt.getDay() === 6;
-      let show;
-      if (state.freeFilter === 'evening') show = free.includes('evening');
-      else if (state.freeFilter === 'weekend') show = weekend && free.length > 0;
-      else show = free.length > 0;
-      if (!show) continue;
-      freeCount++;
-      const tags = free.length === 3 ? ['하루 종일'] : free.map((s) => SLOT_LABEL[s]);
-      group.append(h('button', { class: 'free-row', type: 'button', onclick: () => selectDate(ds) }, [
-        h('div', null, [
-          h('div', { class: 'd', text: fmtDate(ds) + (relLabel(ds) ? ` (${relLabel(ds)})` : '') }),
-          h('div', { class: 'slots' }, tags.map((x) => h('span', { class: 'slot-tag', text: x }))),
-        ]),
-        h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }),
-      ]));
-    }
-    const what = { evening: '저녁이 같이 비는 날', weekend: '같이 비는 주말', all: '조금이라도 같이 비는 날' }[state.freeFilter];
-    let summary = `앞으로 30일 중 ${what}은 ${freeCount}일이에요.`;
-    if (!state.items.length) summary += ' 아직 받아 온 일정이 없어서 모든 날이 비어 보여요.';
-    $('#freeSummary').textContent = summary;
-    if (!freeCount) group.append(h('p', { class: 'empty', text: '이 범위에는 같이 비는 날이 없어요. ‘전부’를 눌러 다른 시간대도 확인해 보세요.' }));
-    box.append(group);
-  }
-
   // 설정 탭.
   function renderSettings() {
     $$('input[name="me"]').forEach((r) => { r.checked = r.value === state.me; });
@@ -1583,6 +1617,53 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     $('#versionText').textContent = `우리 달력 ${VERSION} · 보기 전용`;
     renderConn();
     renderPersons();
+    renderDeco();
+  }
+
+  // 꾸미기 영역: 미리보기 동그라미와 '지우기' 버튼을 지금 상태에 맞춤.
+  function renderDeco() {
+    $('#decoPreview').style.backgroundImage = state.deco ? `url("${state.deco}")` : '';
+    $('#decoClear').hidden = !state.deco;
+    $('#decoPick').textContent = state.deco ? '사진 바꾸기' : '사진 고르기';
+  }
+
+  // 고른 사진을 긴 쪽이 320px이 되게 줄여서 그림 데이터로 바꿈.
+  // 원본을 그대로 저장하면 폰 저장 공간(localStorage) 한도를 넘을 수 있어서 작게 줄여 둠.
+  // 투명 배경이 있을 수 있는 PNG·WebP·GIF는 PNG로, 사진(JPEG 등)은 용량이 작은 JPEG로 저장함.
+  function shrinkImage(file, max) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const hgt = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = hgt;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, hgt);
+        URL.revokeObjectURL(url);
+        const type = /png|webp|gif/i.test(file.type) ? 'image/png' : 'image/jpeg';
+        resolve(canvas.toDataURL(type, 0.86));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  async function onDecoFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ''; // 같은 사진을 다시 골라도 동작하게 비워 둠
+    if (!file) return;
+    try {
+      const data = await shrinkImage(file, 320);
+      if (!LS.set(K.deco, data)) { toast('사진을 저장하지 못했어요. 더 작은 사진으로 해 주세요'); return; }
+      state.deco = data;
+      renderAll();
+      toast('사진을 넣었어요');
+    } catch (err) {
+      toast('이 사진은 읽지 못했어요. 다른 사진으로 해 주세요');
+    }
   }
 
   // 연결 주소 영역: 연결 전이면 입력 칸, 연결 후면 가려진 주소와 버튼들을 보여 줌.
@@ -1697,7 +1778,6 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
       else b.removeAttribute('aria-current');
     });
     $('#view-cal').hidden = tab !== 'cal';
-    $('#view-free').hidden = tab !== 'free';
     $('#view-set').hidden = tab !== 'set';
     window.scrollTo(0, 0);
     renderAll();
@@ -1729,10 +1809,23 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     $('#goToday').addEventListener('click', () => selectDate(ymd(todayDate())));
     $('#refreshBtn').addEventListener('click', () => refresh({ manual: true }));
     $('#newsOk').addEventListener('click', () => { markAllSeen(); renderAll(); });
-    $$('[data-filter]').forEach((b) => b.addEventListener('click', () => { state.freeFilter = b.dataset.filter; renderAll(); }));
+    $('#freeToggle').addEventListener('click', () => {
+      state.freeEve = !state.freeEve;
+      LS.set(K.freeEve, state.freeEve);
+      renderAll();
+      toast(state.freeEve ? '둘 다 저녁이 비는 날에 표시했어요' : '같이 비는 저녁 표시를 껐어요');
+    });
     $$('#whoSheet [data-me]').forEach((b) => b.addEventListener('click', () => setMe(b.dataset.me)));
     $$('input[name="me"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) setMe(r.value); }));
     $('#demoBtn').addEventListener('click', () => setDemo(!state.demo));
+    $('#decoPick').addEventListener('click', () => $('#decoFile').click());
+    $('#decoFile').addEventListener('change', onDecoFile);
+    $('#decoClear').addEventListener('click', () => armOrRun($('#decoClear'), '한 번 더 누르면 지워요', () => {
+      LS.del(K.deco);
+      state.deco = '';
+      renderAll();
+      toast('사진을 지웠어요');
+    }));
     bindSwipe($('#cal'));
 
     // '이 폰은 누구 거예요?'는 꼭 골라야 해서 Esc 로 닫히지 않게 함.
@@ -1755,6 +1848,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
       document.body.prepend(h('p', { class: 'sync-line err', text: '캘린더 해석 도구를 불러오지 못했어요. index.html 파일을 다시 올려 주세요.' }));
       return;
     }
+    LS.del('sharecal.mark'); // 0.3.4의 '표시 모양' 값이 남아 있으면 정리함 (이제 하트로 고정)
     bind();
     loadCache();
     renderAll();
