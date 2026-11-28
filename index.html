@@ -148,7 +148,6 @@ button { font: inherit; color: inherit; }
   cursor: pointer;
   color: var(--ink);
 }
-.icon-btn:hover { background: var(--line); }
 .text-btn {
   appearance: none;
   border: 1px solid var(--line);
@@ -253,7 +252,6 @@ main {
   cursor: pointer;
   border-radius: 0;
 }
-.day:hover { background: var(--surface); }
 .day .num {
   width: 28px;
   height: 28px;
@@ -654,6 +652,20 @@ button.free-row {
   #refreshBtn.spin svg { animation: none; }
 }
 
+/* =========================================================================
+ * 0.2.1 수정: 폰에서 버튼을 탭한 뒤 눌린 모양이 남아 있던 문제 고침
+ * -------------------------------------------------------------------------
+ * - 아이폰 사파리는 탭한 요소에 :hover 상태를 계속 붙여 두어서, 다른 곳을 누르기 전까지 눌린 것처럼 보였음.
+ * - 그래서 '올려놓기(hover)' 효과는 마우스가 있는 기기(PC)에서만 쓰고,
+ *   폰에서는 손가락으로 누르는 순간(:active)에만 살짝 어두워지게 바꿈.
+ * ========================================================================= */
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover { background: var(--line); }
+  .day:hover { background: var(--surface); }
+}
+.icon-btn:active { background: var(--line); }
+.day:active { background: var(--surface); }
+
 </style>
 </head>
 <body>
@@ -1017,7 +1029,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
   /* ======================================================================
    * 1. 설정값과 작은 도구 함수
    * ====================================================================== */
-  const VERSION = '0.2';
+  const VERSION = '0.2.1';
   const SLOTS = ['morning', 'afternoon', 'evening'];
   const SLOT_LABEL = { morning: '오전', afternoon: '오후', evening: '저녁' };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1302,7 +1314,12 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
     const manual = opts && opts.manual;
     if (state.demo) { if (manual) toast('지금은 예시로 보는 중이에요'); return; }
     const relay = LS.get(K.relay, '');
-    if (!relay) { state.status = 'none'; renderAll(); return; }
+    if (!relay) {
+      state.status = 'none';
+      renderAll();
+      if (manual) toast('설정 탭에서 연결 주소를 먼저 넣어 주세요');
+      return;
+    }
     if (loadingPromise) return loadingPromise;
 
     state.status = 'loading';
