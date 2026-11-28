@@ -594,6 +594,31 @@ dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
 }
 span.free-mark { font-size: 13px; line-height: 1; color: var(--b); }
 
+/* =========================================================================
+ * 0.3.6 수정: 아이폰에서 버튼이 한 번에 눌리지 않던 문제 손봄
+ * -------------------------------------------------------------------------
+ * 원인 후보를 모두 막음
+ *   1) 하트 버튼이 너무 작았음(높이 26px). 아이폰 권장 터치 크기(44pt)보다 작아서 빗맞기 쉬웠음.
+ *   2) 아이폰은 '두 번 탭 확대' 제스처를 기다리느라 탭 처리가 흔들릴 수 있음.
+ *   3) 상태 줄 글자가 바뀌며 줄 수가 달라지면, 그 아래 버튼이 위아래로 움직여 탭이 빗나갈 수 있음.
+ * ========================================================================= */
+/* 두 번 탭 확대를 꺼서 탭을 바로 처리함 (손가락 두 개로 벌려 확대하는 건 그대로 됨) */
+html { touch-action: manipulation; }
+/* 버튼을 누르다 글자가 선택되거나, 길게 눌러 메뉴가 뜨는 걸 막음 */
+button, label, .tabbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* 하트 버튼: 보이는 크기를 키우고(높이 32px), 눈에 안 보이는 터치 영역을 위아래로 8px씩 늘려 48px로 만듦 */
+.legend { padding-top: 12px; padding-bottom: 10px; }
+.toggle-chip { position: relative; min-height: 32px; padding: 6px 13px; font-size: 13px; }
+.toggle-chip::after { content: ""; position: absolute; left: -6px; right: -6px; top: -8px; bottom: -8px; }
+
+/* 글자로 된 버튼(연결하러 가기, 다시 시도, 확인했어요, 예시 끄기)도 터치 영역을 위아래로 넓힘 */
+.link-btn { position: relative; }
+.link-btn::after { content: ""; position: absolute; left: -8px; right: -8px; top: -14px; bottom: -14px; }
+
+/* 상태 줄은 두 줄 높이를 미리 잡아 둠. 글자가 '방금' → '1분 전'처럼 바뀌어도 아래 버튼이 움직이지 않음 */
+.sync-line { min-height: 36px; align-content: flex-start; }
+
 </style>
 </head>
 <body>
@@ -633,8 +658,8 @@ span.free-mark { font-size: 13px; line-height: 1; color: var(--b); }
       <button class="link-btn" id="newsOk" type="button">확인했어요</button>
     </div>
     <div class="legend">
-      <span class="lg" style="--c: var(--a)" id="lgA">남자친구</span>
-      <span class="lg" style="--c: var(--b)" id="lgB">여자친구</span>
+      <span class="lg" style="--c: var(--a)" id="lgA">승수</span>
+      <span class="lg" style="--c: var(--b)" id="lgB">지영</span>
       <button class="toggle-chip" id="freeToggle" type="button" aria-pressed="false">♡ 같이 비는 저녁</button>
     </div>
     <div class="cal" id="cal"></div>
@@ -649,8 +674,8 @@ span.free-mark { font-size: 13px; line-height: 1; color: var(--b); }
     <h2 class="group-title">이 폰은 누구 거예요?</h2>
     <div class="group pad">
       <div class="seg-2" role="radiogroup" aria-label="이 폰의 주인">
-        <input type="radio" name="me" id="me-a" value="a"><label for="me-a" id="meLabelA">남자친구</label>
-        <input type="radio" name="me" id="me-b" value="b"><label for="me-b" id="meLabelB">여자친구</label>
+        <input type="radio" name="me" id="me-a" value="a"><label for="me-a" id="meLabelA">승수</label>
+        <input type="radio" name="me" id="me-b" value="b"><label for="me-b" id="meLabelB">지영</label>
       </div>
     </div>
     <p class="group-foot">상대 캘린더에 새 일정이 생기면 달력 위에서 알려 줘요.</p>
@@ -704,8 +729,8 @@ span.free-mark { font-size: 13px; line-height: 1; color: var(--b); }
     <h2 id="whoTitle" class="sheet-title">이 폰은 누구 거예요?</h2>
     <p class="sheet-sub">상대가 새로 적은 일정을 알려 줄 때 써요. 설정에서 언제든 바꿀 수 있어요.</p>
     <div class="btn-row">
-      <button class="btn grow" id="whoA" type="button" data-me="a">남자친구</button>
-      <button class="btn grow" id="whoB" type="button" data-me="b">여자친구</button>
+      <button class="btn grow" id="whoA" type="button" data-me="a">승수</button>
+      <button class="btn grow" id="whoB" type="button" data-me="b">지영</button>
     </div>
   </div>
 </dialog>
@@ -920,7 +945,7 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
  * 동작 방식
  *   - 일정 입력·수정·삭제는 각자 아이폰 캘린더에서만 함.
  *   - 이 앱은 중계 서버(Google Apps Script)에서 두 사람의 iCloud 공개 캘린더를 받아와서 함께 보여 주기만 함.
- *   - 색은 사람만 구분함: 남자친구 초록, 여자친구 분홍.
+ *   - 색은 사람만 구분함: 승수(위 줄) 초록, 지영(아래 줄) 분홍.
  *
  * 화면 구성 (아이폰 캘린더와 같은 방식)
  *   - 달력: 날짜 숫자 아래에 작은 색 막대. 그 날 일정이 늘어날수록 막대가 길어짐 (점 → 짧은 막대 → 긴 막대).
@@ -942,11 +967,12 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
   /* ======================================================================
    * 1. 설정값과 작은 도구 함수
    * ====================================================================== */
-  const VERSION = '0.3.5';
+  const VERSION = '0.3.7';
   const SLOTS = ['morning', 'afternoon', 'evening'];
   const SLOT_LABEL = { morning: '오전', afternoon: '오후', evening: '저녁' };
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-  const DEFAULT_NAMES = { a: '남자친구', b: '여자친구' };
+  // 기본 이름임. 중계 서버의 NAME_A·NAME_B 속성이 있으면 그 값이 우선함.
+  const DEFAULT_NAMES = { a: '승수', b: '지영' };
   const AUTO_REFRESH_MS = 5 * 60 * 1000; // 앱을 켜 두면 5분마다 새로 받아 옴
   const STALE_MS = 60 * 1000;            // 다시 화면에 돌아왔을 때 1분 넘게 지났으면 새로 받아 옴
   const DOT = 7;                         // 날짜 아래 막대 한 칸의 크기(px). 일정 1개 = 점 하나 크기
@@ -1444,7 +1470,6 @@ var ICAL;"object"==typeof module?ICAL=module.exports:"undefined"!=typeof HTMLScr
       return;
     }
     const parts = [`업데이트 ${fmtAgo(state.updatedAt)}`];
-    if (state.status === 'loading') parts.push('새로 불러오는 중…');
     for (const who of ['a', 'b']) {
       const p = state.persons[who];
       if (!p.set) parts.push(`${nameOf(who)} 캘린더는 아직 연결 전`);
